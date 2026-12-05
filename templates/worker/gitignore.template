@@ -1,0 +1,16 @@
+node_modules/
+.cf-stack/
+.cloudflare/
+.wrangler/
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+.env
+.env.*
+!.env.example
+terraform/.terraform/
+terraform/*.tfstate*
+*.tfplan
+crash.log
+src/env.d.ts
+.DS_Store

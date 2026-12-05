@@ -1,0 +1,47 @@
+name: Deploy
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      allow_destructive:
+        description: "Allow reviewed Terraform delete/replace operations after backing up data"
+        type: boolean
+        default: false
+      confirm_project:
+        description: "For destructive changes, enter the exact project name"
+        type: string
+        default: ""
+permissions:
+  contents: read
+concurrency:
+  group: production
+  queue: max
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run check
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+      - name: Plan, apply, migrate, publish, verify
+        run: npm run deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          CF_STACK_WORKER_SECRETS: ${{ secrets.WORKER_SECRETS }}
+          CF_STACK_ALLOW_DESTRUCTIVE: ${{ inputs.allow_destructive }}
+          CF_STACK_CONFIRM_PROJECT: ${{ inputs.confirm_project }}

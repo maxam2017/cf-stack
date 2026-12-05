@@ -1,0 +1,36 @@
+name: Setup guard
+run-name: cf-stack setup ${{ inputs.lease_id }}
+on:
+  workflow_dispatch:
+    inputs:
+      lease_id:
+        description: "Unique cf-stack setup lease ID; do not dispatch manually"
+        type: string
+        required: true
+      project_id:
+        description: "Expected project UUID"
+        type: string
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: production
+  queue: max
+  cancel-in-progress: false
+jobs:
+  hold:
+    name: Hold production lease
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CF_STACK_LEASE_ID: ${{ inputs.lease_id }}
+      CF_STACK_PROJECT_ID: ${{ inputs.project_id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate lease request
+        run: node scripts/setup-guard.mjs --check
+      - name: Hold production lease
+        run: node scripts/setup-guard.mjs

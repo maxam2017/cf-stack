@@ -1,0 +1,50 @@
+# Agent operating instructions
+
+This project runs independently of the cf-stack generator.
+
+## Source of truth
+
+- `resources.json`: managed KV, D1, R2 resources and Cron expressions.
+- Terraform provisions resources. Never run `cf d1 create`, `cf kv namespaces create`,
+  `cf r2 buckets create`, or auto-provision deployment bindings.
+- `cloudflare.config.ts` binds Terraform outputs. Production must use `--no-provision`.
+- Custom `.tf` files are allowed; `cf-stack add` never rewrites them.
+
+## Working safely
+
+1. Read `resources.json` and inspect git status before editing.
+2. Use `cf-stack add d1 --binding DB --non-interactive --json --dry-run` to preview.
+3. Apply the approved local change without `--dry-run`; review the diff.
+4. Run `npm run check`, Terraform fmt/validate, and commit only approved files.
+5. Push/merge main only within the user's deployment authorization.
+6. Monitor the Deploy workflow. A queued workflow is not a successful deployment.
+
+`cf-stack setup --dry-run --non-interactive --json --account <id> --repo <owner/name>`
+previews remote setup. Actual remote setup requires `--yes` after scope approval.
+Initial commit/push additionally requires `--deploy`.
+Existing main branches use a shared production guard. Let `cf-stack setup`
+acquire and release its lease; do not cancel/rerun an active guard, change the
+concurrency contract, or write to production directly while it runs. Initial
+empty-repository setup must finish before the first commit is pushed.
+
+## D1
+
+Add SQL under `migrations/<BINDING>/`. CI applies it before publishing the Worker.
+Use expand/contract migrations compatible with the running Worker. Never edit
+an applied migration. Terraform's destructive-change guard does not inspect SQL.
+Use `npm run migrate:local` to apply migrations to local databases.
+
+## Credentials and recovery
+
+Never print credentials, read secret values for diagnostics, commit `.cf-stack`,
+upload Terraform state/plan artifacts, disable state locking, or silently switch
+from environment secrets to repository secrets.
+
+Application secrets can be stored as a JSON object in the production environment
+secret `WORKER_SECRETS`. Send it using stdin, not command-line arguments.
+
+On failure, report the error code, completed steps and documentation URL.
+Resume setup rather than deleting/recreating data. Terraform delete/replace is
+blocked unless explicitly authorized using the documented manual workflow.
+
+Documentation: __CF_STACK_DOCS__/agents.html

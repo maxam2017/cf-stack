@@ -1,0 +1,165 @@
+import { readdir, readFile, writeFile, mkdir, lstat } from "node:fs/promises";
+import { join, resolve, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { createManifest, withResource, validateManifest, BindingConflictError } from "./manifest.mjs";
+import { atomicJson, readJson, withLock } from "./files.mjs";
+import { requireValue, StackError, DOCS } from "./errors.mjs";
+
+const templateRoot = fileURLToPath(new URL("../templates/worker/", import.meta.url));
+export const TYPES = ["kv", "d1", "r2"];
+
+function manifestFailure(error) {
+  if (error instanceof StackError) return error;
+  if (error instanceof BindingConflictError) {
+    return new StackError("BINDING_CONFLICT", error.message, {
+      exitCode: 3, guide: "resources",
+      details: {
+        binding: error.binding, existingType: error.existingType,
+        requestedType: error.requestedType, suggestedBinding: error.suggestedBinding,
+      },
+    });
+  }
+  return new StackError("INVALID_MANIFEST", error.message, { exitCode: 2 });
+}
+
+export const resourceSchema = {
+  $schema: "https://json-schema.org/draft/2020-12/schema",
+  title: "cf-stack resources", type: "object", additionalProperties: false,
+  required: ["schemaVersion", "project", "resources", "crons"],
+  properties: {
+    $schema: { type: "string" },
+    schemaVersion: { const: 1 },
+    project: {
+      type: "object", additionalProperties: false, required: ["name", "id", "visibility"],
+      properties: {
+        name: { type: "string", pattern: "^[a-z][a-z0-9-]{1,30}[a-z0-9]$" },
+        id: { type: "string", format: "uuid" },
+        visibility: { enum: ["private", "public"] },
+      },
+    },
+    resources: {
+      type: "object", propertyNames: { pattern: "^(?!CF_STACK_)[A-Z][A-Z0-9_]{0,62}$" },
+      additionalProperties: {
+        type: "object", additionalProperties: false, required: ["type", "name"],
+        properties: { type: { enum: TYPES }, name: { type: "string", pattern: "^[a-z][a-z0-9-]{1,61}[a-z0-9]$" } },
+      },
+    },
+    crons: { type: "array", uniqueItems: true, items: { type: "string", maxLength: 128 } },
+  },
+};
+
+export async function loadProject(root) {
+  const manifest = await readJson(join(root, "resources.json"));
+  requireValue(manifest, "No resources.json found. Run this command inside a cf-stack project or pass --directory.");
+  try { return validateManifest(manifest); } catch (error) { throw new StackError("INVALID_MANIFEST", error.message, { exitCode: 2 }); }
+}
+
+async function copyTemplates(source, target, name) {
+  await mkdir(target, { recursive: true });
+  for (const entry of await readdir(source, { withFileTypes: true })) {
+    const filename = entry.name === "gitignore.template" ? ".gitignore" : entry.name.replace(/\.template$/, "");
+    const output = join(target, filename);
+    if (entry.isDirectory()) await copyTemplates(join(source, entry.name), output, name);
+    else {
+      const content = (await readFile(join(source, entry.name), "utf8"))
+        .replaceAll("__PROJECT_NAME__", name).replaceAll("__CF_STACK_DOCS__", DOCS);
+      await writeFile(output, content, { flag: "wx" });
+    }
+  }
+}
+
+export async function writeTypes(root, manifest) {
+  requireValue(!(await lstat(join(root, "src"))).isSymbolicLink(), "Refusing symlinked src directory");
+  const path = join(root, "src/env.d.ts");
+  try {
+    const stat = await lstat(path);
+    requireValue(!stat.isSymbolicLink(), "Refusing symlinked src/env.d.ts");
+    const content = await readFile(path, "utf8");
+    requireValue(content.startsWith("// Generated from resources.json."), "src/env.d.ts is not owned by cf-stack; refusing to overwrite it.");
+  } catch (error) { if (error.code !== "ENOENT") throw error; }
+  const types = { kv: "KVNamespace", d1: "D1Database", r2: "R2Bucket" };
+  await writeFile(path, [
+    "// Generated from resources.json. Edit resources.json, not this file.",
+    "interface Env {", "  CF_STACK_PROJECT_ID: string;", "  CF_STACK_REVISION: string;",
+    ...Object.entries(manifest.resources).map(([binding, item]) => `  ${binding}: ${types[item.type]};`),
+    "}", "",
+  ].join("\n"));
+}
+
+async function reconcileResources(root, manifest) {
+  try {
+    requireValue(!(await lstat(join(root, "migrations"))).isSymbolicLink(), "Refusing symlinked migrations directory");
+  } catch (error) { if (error.code !== "ENOENT") throw error; }
+  for (const [binding, resource] of Object.entries(manifest.resources)) {
+    if (resource.type !== "d1") continue;
+    const path = join(root, "migrations", binding);
+    await mkdir(path, { recursive: true });
+    if ((await lstat(path)).isSymbolicLink()) throw new StackError("UNSAFE_PATH", "Refusing symlinked migrations directory", { exitCode: 6 });
+    await writeFile(join(path, ".gitkeep"), "", { flag: "wx" }).catch((error) => { if (error.code !== "EEXIST") throw error; });
+  }
+  await writeTypes(root, manifest);
+}
+
+export async function createProject({ name, directory, visibility = "private", resources = [], crons = [], dryRun = false }) {
+  let manifest;
+  try {
+    manifest = createManifest(name, visibility);
+    for (const entry of resources) {
+      const [type, binding, extra] = entry.split(":");
+      requireValue(type && binding && !extra, "--resource must be type:BINDING, for example d1:DB");
+      manifest = withResource(manifest, type, binding);
+    }
+    manifest = validateManifest({ ...manifest, crons });
+  } catch (error) {
+    throw manifestFailure(error);
+  }
+  const root = resolve(directory ?? name);
+  try {
+    await lstat(root);
+    throw new StackError("PATH_EXISTS", `Target already exists: ${root}. No files were overwritten.`, { exitCode: 3 });
+  } catch (error) { if (error.code !== "ENOENT") throw error; }
+  if (dryRun) return { dryRun: true, directory: root, name, visibility, resources, crons, remoteChanges: false };
+  await mkdir(dirname(root), { recursive: true });
+  await mkdir(root); // Exclusive target creation; never overwrite an existing directory.
+  await copyTemplates(templateRoot, root, name);
+  await writeFile(join(root, "scripts/manifest.mjs"), await readFile(new URL("./manifest.mjs", import.meta.url)));
+  await atomicJson(join(root, "resources.json"), manifest);
+  await atomicJson(join(root, "resources.schema.json"), resourceSchema);
+  await reconcileResources(root, manifest);
+  return { directory: root, projectId: manifest.project.id, name, visibility, resources: manifest.resources, remoteChanges: false };
+}
+
+export async function addResource({ directory = process.cwd(), type, binding, name, cron, dryRun = false }) {
+  const root = resolve(directory);
+  await loadProject(root); // Never create lock metadata outside a valid project.
+  const apply = async () => {
+    const manifest = await loadProject(root);
+    let updated;
+    let unchanged = false;
+    try {
+      if (type === "cron") {
+        requireValue(cron, "add cron requires --schedule");
+        unchanged = manifest.crons.includes(cron);
+        updated = validateManifest({ ...manifest, crons: unchanged ? manifest.crons : [...manifest.crons, cron] });
+      } else {
+        requireValue(TYPES.includes(type), "Resource type must be kv, d1, r2, or cron");
+        requireValue(binding, "Specify --binding, for example --binding DB");
+        const existing = manifest.resources[binding];
+        if (existing) {
+          requireValue(existing.type === type && (!name || existing.name === name), `Binding ${binding} already exists with different settings; nothing was overwritten.`);
+          updated = manifest;
+          unchanged = true;
+        } else updated = withResource(manifest, type, binding, name);
+      }
+    } catch (error) {
+      throw manifestFailure(error);
+    }
+    if (!dryRun) {
+      // Reconcile generated files before committing the source-of-truth edit.
+      await reconcileResources(root, updated);
+      if (!unchanged) await atomicJson(join(root, "resources.json"), updated);
+    }
+    return { dryRun, directory: root, unchanged, type, binding, resource: updated.resources[binding], crons: updated.crons, remoteChanges: false };
+  };
+  return dryRun ? apply() : withLock(root, "project", apply);
+}

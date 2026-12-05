@@ -1,0 +1,12 @@
+node_modules/
+.DS_Store
+coverage/
+*.tgz
+docs/dist/
+.cf-stack/
+.env
+.env.*
+!.env.example
+terraform.tfstate*
+*.tfplan
+crash.log

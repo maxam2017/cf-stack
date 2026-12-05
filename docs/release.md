@@ -1,0 +1,62 @@
+# Release checklist
+
+## Local release checks
+
+```sh
+npm ci
+npm run check
+npm test
+npm run test:template
+npm run test:package
+npm run docs:build
+npm pack --dry-run
+```
+
+Generate an isolated Worker with KV, D1, R2 and Cron; install dependencies,
+run npm checks, and run Terraform `init -backend=false` plus `validate`.
+Also verify an empty-resource project.
+
+Test the npm tarball, not just source checkout: template `.github` workflows,
+dotfiles, scripts, schema and CLI executable must be included.
+
+## Credentialed gates — not yet certified
+
+Use a disposable, explicitly approved account/repo/resource scope.
+Do not reuse production secrets to make tests convenient.
+
+- OAuth can create required account-owned tokens with selected service scopes.
+- Derived bucket-scoped R2 credentials can read/write state and lock objects.
+- A second real Terraform client cannot acquire an already-held backend lock.
+- Production environment secrets/variables and main branch restriction work.
+- `queue: max` is accepted by both workflows and a setup guard dispatches,
+  holds, and cancels only its own nonce-identified run.
+- A deployment started during credential rotation waits instead of loading old
+  or half-replaced environment secrets; a queued guard does the same.
+- Empty-repository bootstrap refuses to proceed when main appears mid-setup.
+- A generated main push provisions KV/D1/R2 and publishes via `--no-provision`.
+- D1 migrations reach the expected database and local/remote IDs don't mix.
+- /health returns the expected project UUID and exact commit SHA.
+- Failure after bucket/token/secret creation resumes without duplicate resources.
+- Delete and both replacement orders fail automatic deployment.
+- The explicitly confirmed manual workflow permits only the reviewed run.
+- Public Free and private Pro GitHub cases are exercised.
+- Retire test resources/tokens explicitly after retaining necessary evidence.
+
+## Publish npm
+
+Confirm ownership/availability of `cf-stack`; a registry 404 does not reserve a
+name. Configure package metadata/maintainer access and use npm 2FA or trusted
+publishing. Publish manually only after approval; no command in local tests
+publishes a package.
+
+The package has no postinstall hook. Generated projects do not depend on it.
+
+## Publish docs
+
+The static builder creates `docs/dist`, including a version snapshot.
+Configure GitHub Pages to use Actions and run the **Docs** workflow. The default
+base path is `/cf-stack/`; override `DOCS_BASE` for another location.
+
+`https://maxam2017.github.io/cf-stack/` is the intended default, not an already
+published site. Keep old version snapshots when deploying future releases and
+update package/documentation URLs if the repository owner changes.
