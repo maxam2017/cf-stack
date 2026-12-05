@@ -5,9 +5,19 @@ import { usesAssets } from "./scripts/manifest.mjs";
 
 const manifest = JSON.parse(readFileSync(new URL("./resources.json", import.meta.url), "utf8"));
 const outputPath = new URL("./.cf-stack/bindings.json", import.meta.url);
-const deployed = process.env.CF_STACK_DEPLOY === "1" && existsSync(outputPath)
-  ? JSON.parse(readFileSync(outputPath, "utf8")) : {};
-const env: Record<string, ReturnType<typeof bindings.text> | ReturnType<typeof bindings.kv> | ReturnType<typeof bindings.d1> | ReturnType<typeof bindings.r2> | ReturnType<typeof bindings.secret> | ReturnType<typeof bindings.assets>> = {
+const deployed =
+  process.env.CF_STACK_DEPLOY === "1" && existsSync(outputPath)
+    ? JSON.parse(readFileSync(outputPath, "utf8"))
+    : {};
+const env: Record<
+  string,
+  | ReturnType<typeof bindings.text>
+  | ReturnType<typeof bindings.kv>
+  | ReturnType<typeof bindings.d1>
+  | ReturnType<typeof bindings.r2>
+  | ReturnType<typeof bindings.secret>
+  | ReturnType<typeof bindings.assets>
+> = {
   CF_STACK_PROJECT_ID: bindings.text(manifest.project.id),
   CF_STACK_REVISION: bindings.text(process.env.GITHUB_SHA ?? "local"),
 };
@@ -16,11 +26,20 @@ if (usesAssets(manifest.project.template)) env.ASSETS = bindings.assets();
 for (const [binding, value] of Object.entries(manifest.resources)) {
   const resource = value as { type: "kv" | "d1" | "r2"; name: string };
   const output = deployed[binding];
-  if (process.env.CF_STACK_DEPLOY === "1" && (
-    !output || output.type !== resource.type || output.name !== resource.name || !output.id
-  )) throw new Error(`Missing or stale Terraform output for ${binding}; apply Terraform before deployment.`);
-  if (resource.type === "kv") env[binding] = bindings.kv({ id: output?.id ?? localId(manifest.project.id, binding, "kv") });
-  if (resource.type === "d1") env[binding] = bindings.d1({ name: resource.name, id: output?.id ?? localId(manifest.project.id, binding, "d1") });
+  if (
+    process.env.CF_STACK_DEPLOY === "1" &&
+    (!output || output.type !== resource.type || output.name !== resource.name || !output.id)
+  )
+    throw new Error(
+      `Missing or stale Terraform output for ${binding}; apply Terraform before deployment.`,
+    );
+  if (resource.type === "kv")
+    env[binding] = bindings.kv({ id: output?.id ?? localId(manifest.project.id, binding, "kv") });
+  if (resource.type === "d1")
+    env[binding] = bindings.d1({
+      name: resource.name,
+      id: output?.id ?? localId(manifest.project.id, binding, "d1"),
+    });
   if (resource.type === "r2") env[binding] = bindings.r2({ name: output?.name ?? resource.name });
 }
 for (const name of new Set([
@@ -39,12 +58,14 @@ export default defineConfig({
     workersDev: true,
     previewUrls: false,
     env,
-    ...(usesAssets(manifest.project.template) ? {
-      assets: {
-        notFoundHandling: "single-page-application" as const,
-        runWorkerFirst: ["/health", "/api", "/api/*"],
-      },
-    } : {}),
+    ...(usesAssets(manifest.project.template)
+      ? {
+          assets: {
+            notFoundHandling: "single-page-application" as const,
+            runWorkerFirst: ["/health", "/api", "/api/*"],
+          },
+        }
+      : {}),
     triggers: manifest.crons.map((schedule: string) => triggers.scheduled({ schedule })),
   },
 });

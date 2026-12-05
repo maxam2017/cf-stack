@@ -16,14 +16,14 @@ fullstack [範本](templates.md)。
 
 ## 專案組成
 
-| 元件 | 用途 |
-| --- | --- |
-| `resources.json` | 資源名稱、類型、Worker 綁定、secrets 與 Cron 設定 |
-| Terraform | 管理應用程式的 KV、D1 與 R2 資源 |
-| `.env.age` | age 加密的公開值與伺服器值 |
-| `cf` | 初始設定、本機開發與 Worker 部署 |
-| GitHub Actions | main 分支檢查、plan/apply、資料庫遷移、部署與健康檢查 |
-| cf-stack | 建立專案、新增資源及可續接的初始設定 |
+| 元件             | 用途                                                  |
+| ---------------- | ----------------------------------------------------- |
+| `resources.json` | 資源名稱、類型、Worker 綁定、secrets 與 Cron 設定     |
+| Terraform        | 管理應用程式的 KV、D1 與 R2 資源                      |
+| `.env.age`       | age 加密的公開值與伺服器值                            |
+| `cf`             | 初始設定、本機開發與 Worker 部署                      |
+| GitHub Actions   | main 分支檢查、plan/apply、資料庫遷移、部署與健康檢查 |
+| cf-stack         | 建立專案、新增資源及可續接的初始設定                  |
 
 每個專案有獨立的私人 R2 狀態儲存桶與憑證。
 狀態儲存桶在應用程式的 Terraform 狀態之外建立。

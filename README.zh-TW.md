@@ -9,12 +9,12 @@
 
 ## 範本
 
-| 範本 | 技術組合 |
-| --- | --- |
-| `worker`（預設） | TypeScript Worker |
-| `backend` | Hono + TypeScript |
-| `frontend` | React + Vite SPA，Workers Static Assets |
-| `fullstack` | React + Vite SPA 與 Hono `/api/*`，共用一個 Worker |
+| 範本             | 技術組合                                           |
+| ---------------- | -------------------------------------------------- |
+| `worker`（預設） | TypeScript Worker                                  |
+| `backend`        | Hono + TypeScript                                  |
+| `frontend`       | React + Vite SPA，Workers Static Assets            |
+| `fullstack`      | React + Vite SPA 與 Hono `/api/*`，共用一個 Worker |
 
 ```sh
 npx cf-stack create my-app --template fullstack
@@ -96,6 +96,9 @@ node bin/cf-stack.js create my-service --resource d1:DB \
 以及可建立儲存庫、environment 和 Actions secrets 的 GitHub 帳號。
 
 ```sh
+npm run lint
+npm run format:check
+npm run typecheck
 npm test
 npm run test:template
 npm run test:package
@@ -104,6 +107,18 @@ npm run docs:dev
 npm run docs:build
 npm pack --dry-run
 ```
+
+### 程式碼維護
+
+- ESLint 檢查 JavaScript 與 TypeScript；Prettier 統一格式。執行
+  `npm run format` 套用格式，CI 的 `npm run check` 會檢查兩者。
+- TypeScript 採漸進式遷移：`typed/*.mts` 以嚴格模式編譯至 `dist/*.mjs`，
+  透過 `src/` 的重新匯出保留既有匯入路徑。請修改 TypeScript 原始碼，不要修改產生的檔案。
+  `npm install`、`npm ci`、測試、檢查與打包都會自動建置。
+- 目前先遷移錯誤處理與子程序模組，CLI 尚未全面轉為 TypeScript。
+  產生的專案仍可獨立運作，不需 CLI 的建置工具。
+- 註解應說明設計理由、所有權、安全限制與復原取捨，避免重述顯而易見的程式碼。
+  外部 JSON 仍需執行階段驗證，型別不能取代驗證。
 
 本機文件：http://127.0.0.1:4173/cf-stack/zh-TW/
 

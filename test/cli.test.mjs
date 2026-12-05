@@ -21,7 +21,12 @@ test("noninteractive missing input fails promptly with structured error", async 
   assert.equal(result.stderr, "");
 });
 test("unknown options and inappropriate flags fail rather than being ignored", async () => {
-  for (const args of [["create", "demo", "--surprise"], ["add", "kv", "--deploy"], ["create", "demo", "--deploy"], ["setup", "--template", "backend"]]) {
+  for (const args of [
+    ["create", "demo", "--surprise"],
+    ["add", "kv", "--deploy"],
+    ["create", "demo", "--deploy"],
+    ["setup", "--template", "backend"],
+  ]) {
     const result = await cli([...args, "--non-interactive", "--json"]);
     assert.equal(result.code, 2);
     assert.equal(JSON.parse(result.stdout).ok, false);
@@ -30,13 +35,22 @@ test("unknown options and inappropriate flags fail rather than being ignored", a
 test("CLI create dry-run and setup dry-run cannot create remote or local resources", async (t) => {
   const dir = await mkdtemp(join(process.env.TMPDIR ?? tmpdir(), "cf-stack-cli-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
-  const preview = await cli(["create", "test-worker", "--directory", join(dir, "worker"), "--dry-run", "--json"], dir);
+  const preview = await cli(
+    ["create", "test-worker", "--directory", join(dir, "worker"), "--dry-run", "--json"],
+    dir,
+  );
   assert.equal(preview.code, 0);
   assert.deepEqual(await readdir(dir), []);
-  const created = await cli(["create", "test-worker", "--directory", join(dir, "worker"), "--json"], dir);
+  const created = await cli(
+    ["create", "test-worker", "--directory", join(dir, "worker"), "--json"],
+    dir,
+  );
   assert.equal(created.code, 0);
   const root = JSON.parse(created.stdout).data.directory;
-  const result = await cli(["setup", "--account", "a".repeat(32), "--repo", "tester/test-worker", "--dry-run", "--json"], root);
+  const result = await cli(
+    ["setup", "--account", "a".repeat(32), "--repo", "tester/test-worker", "--dry-run", "--json"],
+    root,
+  );
   assert.equal(result.code, 0);
   assert.equal(JSON.parse(result.stdout).data.remoteChanges, false);
   assert.equal((await readdir(root)).includes(".cf-stack"), false);
@@ -45,7 +59,18 @@ test("real remote setup requires explicit approval before checking or modifying 
   const dir = await mkdtemp(join(process.env.TMPDIR ?? tmpdir(), "cf-stack-approval-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
   await cli(["create", "test-worker", "--directory", join(dir, "worker"), "--json"]);
-  const result = await cli(["setup", "--account", "a".repeat(32), "--repo", "tester/test-worker", "--non-interactive", "--json"], join(dir, "worker"));
+  const result = await cli(
+    [
+      "setup",
+      "--account",
+      "a".repeat(32),
+      "--repo",
+      "tester/test-worker",
+      "--non-interactive",
+      "--json",
+    ],
+    join(dir, "worker"),
+  );
   assert.equal(result.code, 6);
   assert.equal(JSON.parse(result.stdout).error.code, "CONFIRMATION_REQUIRED");
   assert.equal((await readdir(join(dir, "worker"))).includes(".cf-stack"), false);
@@ -53,7 +78,10 @@ test("real remote setup requires explicit approval before checking or modifying 
 test("subprocess failure never includes potentially secret output", async () => {
   await assert.rejects(
     run(process.execPath, ["-e", "console.error('very-secret-value'); process.exit(1)"]),
-    (error) => error.code === "COMMAND_FAILED" && !JSON.stringify(error).includes("very-secret-value") && !error.message.includes("very-secret-value"),
+    (error) =>
+      error.code === "COMMAND_FAILED" &&
+      !JSON.stringify(error).includes("very-secret-value") &&
+      !error.message.includes("very-secret-value"),
   );
 });
 test("wizard rejects duplicate bindings in place and lets the user finish with unique names", async (t) => {
@@ -69,7 +97,9 @@ test("wizard rejects duplicate bindings in place and lets the user finish with u
   let result;
   await main(["create", "test-worker", "--directory", directory, "--visibility", "private"], {
     isTTY: true,
-    onResult: (value) => { result = value; },
+    onResult: (value) => {
+      result = value;
+    },
     prompts: {
       select: async (config) => {
         assert.equal(config.initialValue, "worker");
@@ -80,7 +110,10 @@ test("wizard rejects duplicate bindings in place and lets the user finish with u
         const type = config.message.split(" ")[0];
         for (const answer of answers[type]) {
           const issue = config.validate?.(answer);
-          if (issue) { feedback.push(issue); continue; }
+          if (issue) {
+            feedback.push(issue);
+            continue;
+          }
           return answer;
         }
         assert.fail(`No accepted answer for ${type}`);
@@ -101,39 +134,85 @@ test("template selection is available in help, dry-run and interactive creation"
   const help = JSON.parse((await cli(["--help", "--json"])).stdout);
   assert.deepEqual(help.data.templates, ["worker", "backend", "frontend", "fullstack"]);
   for (const template of help.data.templates) {
-    const preview = await cli(["create", "test-project", "--template", template, "--directory", join(parent, template), "--dry-run", "--json"]);
+    const preview = await cli([
+      "create",
+      "test-project",
+      "--template",
+      template,
+      "--directory",
+      join(parent, template),
+      "--dry-run",
+      "--json",
+    ]);
     assert.equal(preview.code, 0);
     assert.equal(JSON.parse(preview.stdout).data.template, template);
   }
-  const invalid = await cli(["create", "test-project", "--template", "nextjs", "--directory", join(parent, "invalid"), "--json"]);
+  const invalid = await cli([
+    "create",
+    "test-project",
+    "--template",
+    "nextjs",
+    "--directory",
+    join(parent, "invalid"),
+    "--json",
+  ]);
   assert.equal(invalid.code, 2);
   assert.deepEqual(await readdir(parent), []);
   let result;
-  await main(["create", "test-project", "--visibility", "private", "--directory", join(parent, "interactive")], {
-    isTTY: true, onResult: (value) => { result = value; },
-    prompts: {
-      select: async (config) => {
-        assert.deepEqual(config.options.map((option) => option.value), help.data.templates);
-        return "fullstack";
+  await main(
+    [
+      "create",
+      "test-project",
+      "--visibility",
+      "private",
+      "--directory",
+      join(parent, "interactive"),
+    ],
+    {
+      isTTY: true,
+      onResult: (value) => {
+        result = value;
       },
-      multiselect: async () => [],
-      confirm: async () => false,
-      isCancel: () => false,
+      prompts: {
+        select: async (config) => {
+          assert.deepEqual(
+            config.options.map((option) => option.value),
+            help.data.templates,
+          );
+          return "fullstack";
+        },
+        multiselect: async () => [],
+        confirm: async () => false,
+        isCancel: () => false,
+      },
     },
-  });
+  );
   assert.equal(result.data.template, "fullstack");
 });
 test("duplicate binding flags return actionable conflict details without writing any files", async (t) => {
   const parent = await mkdtemp(join(process.env.TMPDIR ?? tmpdir(), "cf-stack-binding-"));
   t.after(() => rm(parent, { recursive: true, force: true }));
   const result = await cli([
-    "create", "test-worker", "--directory", join(parent, "project"),
-    "--resource", "kv:TEST", "--resource", "d1:TEST", "--non-interactive", "--json",
+    "create",
+    "test-worker",
+    "--directory",
+    join(parent, "project"),
+    "--resource",
+    "kv:TEST",
+    "--resource",
+    "d1:TEST",
+    "--non-interactive",
+    "--json",
   ]);
   assert.equal(result.code, 3);
   const error = JSON.parse(result.stdout).error;
   assert.equal(error.code, "BINDING_CONFLICT");
-  assert.deepEqual(error.details, { binding: "TEST", existingType: "kv", requestedType: "d1", suggestedBinding: "DB" });
+  assert.deepEqual(error.details, {
+    binding: "TEST",
+    existingType: "kv",
+    requestedType: "d1",
+    suggestedBinding: "DB",
+  });
   assert.match(error.message, /KV/);
   assert.match(error.message, /DB/);
   assert.deepEqual(await readdir(parent), []);
@@ -142,11 +221,22 @@ test("interactive add validates against persisted bindings; explicit identical f
   const parent = await mkdtemp(join(process.env.TMPDIR ?? tmpdir(), "cf-stack-add-wizard-"));
   t.after(() => rm(parent, { recursive: true, force: true }));
   const directory = join(parent, "project");
-  const created = await cli(["create", "test-worker", "--directory", directory, "--resource", "kv:TEST", "--json"]);
+  const created = await cli([
+    "create",
+    "test-worker",
+    "--directory",
+    directory,
+    "--resource",
+    "kv:TEST",
+    "--json",
+  ]);
   assert.equal(created.code, 0);
   let result;
   await main(["add", "d1", "--directory", directory], {
-    isTTY: true, onResult: (value) => { result = value; },
+    isTTY: true,
+    onResult: (value) => {
+      result = value;
+    },
     prompts: {
       isCancel: () => false,
       text: async (config) => {
@@ -160,8 +250,14 @@ test("interactive add validates against persisted bindings; explicit identical f
   });
   assert.equal(result.data.binding, "DB");
   await main(["add", "kv", "--binding", "TEST", "--directory", directory], {
-    isTTY: true, onResult: (value) => { result = value; },
-    prompts: { text: () => assert.fail("Explicit binding must not open a prompt"), isCancel: () => false },
+    isTTY: true,
+    onResult: (value) => {
+      result = value;
+    },
+    prompts: {
+      text: () => assert.fail("Explicit binding must not open a prompt"),
+      isCancel: () => false,
+    },
   });
   assert.equal(result.data.unchanged, true);
   const manifest = JSON.parse(await readFile(join(directory, "resources.json"), "utf8"));

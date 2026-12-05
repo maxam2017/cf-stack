@@ -3,10 +3,10 @@
 ## Code bindings are not Cloudflare resource names
 
 | Resource | Default code binding | Example physical resource name |
-| --- | --- | --- |
-| KV | `env.CACHE` | `my-service-kv-a3f82c` |
-| D1 | `env.DB` | `my-service-d1-91be07` |
-| R2 | `env.FILES` | `my-service-r2-c640ad` |
+| -------- | -------------------- | ------------------------------ |
+| KV       | `env.CACHE`          | `my-service-kv-a3f82c`         |
+| D1       | `env.DB`             | `my-service-d1-91be07`         |
+| R2       | `env.FILES`          | `my-service-r2-c640ad`         |
 
 The wizard asks for the **binding used in your code**, not the physical name.
 All resource types share the Worker's `env` namespace: KV and D1 cannot both

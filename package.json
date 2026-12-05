@@ -26,6 +26,7 @@
   "files": [
     "bin",
     "src",
+    "dist",
     "templates",
     "README.md",
     "README.zh-TW.md",
@@ -35,10 +36,20 @@
     "node": "^22.23.0 || >=24.22.0"
   },
   "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "prepare": "npm run build",
+    "prepack": "npm run build",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "pretest": "npm run build",
+    "pretest:template": "npm run build",
+    "pretest:package": "npm run build",
     "test": "node --test test/*.test.mjs",
     "test:template": "node scripts/smoke.mjs",
     "test:package": "node scripts/package-smoke.mjs",
-    "check": "node scripts/check.mjs",
+    "check": "npm run build && npm run lint && npm run format:check && node scripts/check.mjs",
     "docs:dev": "node scripts/docs.mjs --serve",
     "docs:build": "node scripts/docs.mjs",
     "prepublishOnly": "npm run check && npm test && npm run docs:build"
@@ -50,8 +61,15 @@
     "yaml": "^2.9.1"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.11",
     "cf": "1.0.0-rc.7",
-    "markdown-it": "^14.1.0"
+    "eslint": "^10.16.0",
+    "globals": "^17.15.0",
+    "markdown-it": "^14.1.0",
+    "prettier": "^3.10.2",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.74.0"
   },
   "overrides": {
     "ws": "^8.23.0"

@@ -1,7 +1,20 @@
+/**
+ * Scaffold independent projects and update only CLI-owned manifest/type files.
+ * Resource additions must never replace application source or custom Terraform.
+ */
 import { readdir, readFile, writeFile, mkdir, lstat } from "node:fs/promises";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createManifest, withResource, withSecret, withoutSecret, validateManifest, BindingConflictError, TEMPLATES, usesAssets } from "./manifest.mjs";
+import {
+  createManifest,
+  withResource,
+  withSecret,
+  withoutSecret,
+  validateManifest,
+  BindingConflictError,
+  TEMPLATES,
+  usesAssets,
+} from "./manifest.mjs";
 import { templateCatalog } from "./templates.mjs";
 import { atomicJson, readJson, withLock } from "./files.mjs";
 import { requireValue, StackError, DOCS } from "./errors.mjs";
@@ -13,10 +26,13 @@ function manifestFailure(error) {
   if (error instanceof StackError) return error;
   if (error instanceof BindingConflictError) {
     return new StackError("BINDING_CONFLICT", error.message, {
-      exitCode: 3, guide: "resources",
+      exitCode: 3,
+      guide: "resources",
       details: {
-        binding: error.binding, existingType: error.existingType,
-        requestedType: error.requestedType, suggestedBinding: error.suggestedBinding,
+        binding: error.binding,
+        existingType: error.existingType,
+        requestedType: error.requestedType,
+        suggestedBinding: error.suggestedBinding,
       },
     });
   }
@@ -25,13 +41,17 @@ function manifestFailure(error) {
 
 export const resourceSchema = {
   $schema: "https://json-schema.org/draft/2020-12/schema",
-  title: "cf-stack resources", type: "object", additionalProperties: false,
+  title: "cf-stack resources",
+  type: "object",
+  additionalProperties: false,
   required: ["schemaVersion", "project", "resources", "crons"],
   properties: {
     $schema: { type: "string" },
     schemaVersion: { const: 1 },
     project: {
-      type: "object", additionalProperties: false, required: ["name", "id", "visibility"],
+      type: "object",
+      additionalProperties: false,
+      required: ["name", "id", "visibility"],
       properties: {
         name: { type: "string", pattern: "^[a-z][a-z0-9-]{1,30}[a-z0-9]$" },
         id: { type: "string", format: "uuid" },
@@ -40,35 +60,64 @@ export const resourceSchema = {
       },
     },
     resources: {
-      type: "object", propertyNames: { pattern: "^(?!CF_STACK_)[A-Z][A-Z0-9_]{0,62}$" },
+      type: "object",
+      propertyNames: { pattern: "^(?!CF_STACK_)[A-Z][A-Z0-9_]{0,62}$" },
       additionalProperties: {
-        type: "object", additionalProperties: false, required: ["type", "name"],
-        properties: { type: { enum: TYPES }, name: { type: "string", pattern: "^[a-z][a-z0-9-]{1,61}[a-z0-9]$" } },
+        type: "object",
+        additionalProperties: false,
+        required: ["type", "name"],
+        properties: {
+          type: { enum: TYPES },
+          name: { type: "string", pattern: "^[a-z][a-z0-9-]{1,61}[a-z0-9]$" },
+        },
       },
     },
     crons: { type: "array", uniqueItems: true, items: { type: "string", maxLength: 128 } },
     secrets: {
-      type: "array", uniqueItems: true,
+      type: "array",
+      uniqueItems: true,
       items: { type: "string", pattern: "^(?!CF_STACK_)(?!VITE_)[A-Z][A-Z0-9_]{0,62}$" },
     },
   },
-  allOf: [{
-    if: { properties: { project: { required: ["template"], properties: { template: { enum: ["frontend", "fullstack"] } } } } },
-    then: { properties: { resources: { propertyNames: { not: { const: "ASSETS" } } }, secrets: { items: { not: { const: "ASSETS" } } } } },
-  }],
+  allOf: [
+    {
+      if: {
+        properties: {
+          project: {
+            required: ["template"],
+            properties: { template: { enum: ["frontend", "fullstack"] } },
+          },
+        },
+      },
+      then: {
+        properties: {
+          resources: { propertyNames: { not: { const: "ASSETS" } } },
+          secrets: { items: { not: { const: "ASSETS" } } },
+        },
+      },
+    },
+  ],
 };
 
 export async function loadProject(root) {
   const manifest = await readJson(join(root, "resources.json"));
-  requireValue(manifest, "No resources.json found. Run this command inside a cf-stack project or pass --directory.");
-  try { return validateManifest(manifest); } catch (error) { throw new StackError("INVALID_MANIFEST", error.message, { exitCode: 2 }); }
+  requireValue(
+    manifest,
+    "No resources.json found. Run this command inside a cf-stack project or pass --directory.",
+  );
+  try {
+    return validateManifest(manifest);
+  } catch (error) {
+    throw new StackError("INVALID_MANIFEST", error.message, { exitCode: 2 });
+  }
 }
 
 const binaryAssets = /\.(?:woff2?|png|jpe?g|gif|ico|webp|avif)$/i;
 
 async function collectTemplates(source, prefix, files) {
   for (const entry of await readdir(source, { withFileTypes: true })) {
-    const filename = entry.name === "gitignore.template" ? ".gitignore" : entry.name.replace(/\.template$/, "");
+    const filename =
+      entry.name === "gitignore.template" ? ".gitignore" : entry.name.replace(/\.template$/, "");
     const relative = join(prefix, filename);
     if (entry.isDirectory()) await collectTemplates(join(source, entry.name), relative, files);
     else {
@@ -84,54 +133,94 @@ async function copyTemplates(target, name, template) {
   for (const layer of spec.layers) await collectTemplates(join(templateRoot, layer), "", files);
   const pkg = JSON.parse(files.get("package.json"));
   if (spec.dependencies) pkg.dependencies = { ...pkg.dependencies, ...spec.dependencies };
-  if (spec.devDependencies) pkg.devDependencies = { ...pkg.devDependencies, ...spec.devDependencies };
+  if (spec.devDependencies)
+    pkg.devDependencies = { ...pkg.devDependencies, ...spec.devDependencies };
   files.set("package.json", JSON.stringify(pkg, null, 2) + "\n");
   for (const [relative, value] of files) {
     const output = join(target, relative);
     await mkdir(dirname(output), { recursive: true });
-    const content = typeof value === "string"
-      ? value.replaceAll("__PROJECT_NAME__", name).replaceAll("__CF_STACK_DOCS__", DOCS)
-        .replaceAll("__TEMPLATE_ID__", template).replaceAll("__TEMPLATE_STACK__", spec.stack)
-      : value;
+    const content =
+      typeof value === "string"
+        ? value
+            .replaceAll("__PROJECT_NAME__", name)
+            .replaceAll("__CF_STACK_DOCS__", DOCS)
+            .replaceAll("__TEMPLATE_ID__", template)
+            .replaceAll("__TEMPLATE_STACK__", spec.stack)
+        : value;
     await writeFile(output, content, { flag: "wx" });
   }
 }
 
 export async function writeTypes(root, manifest) {
-  requireValue(!(await lstat(join(root, "src"))).isSymbolicLink(), "Refusing symlinked src directory");
+  requireValue(
+    !(await lstat(join(root, "src"))).isSymbolicLink(),
+    "Refusing symlinked src directory",
+  );
   const path = join(root, "src/env.d.ts");
   try {
     const stat = await lstat(path);
     requireValue(!stat.isSymbolicLink(), "Refusing symlinked src/env.d.ts");
     const content = await readFile(path, "utf8");
-    requireValue(content.startsWith("// Generated from resources.json."), "src/env.d.ts is not owned by cf-stack; refusing to overwrite it.");
-  } catch (error) { if (error.code !== "ENOENT") throw error; }
+    requireValue(
+      content.startsWith("// Generated from resources.json."),
+      "src/env.d.ts is not owned by cf-stack; refusing to overwrite it.",
+    );
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
   const types = { kv: "KVNamespace", d1: "D1Database", r2: "R2Bucket" };
-  await writeFile(path, [
-    "// Generated from resources.json. Edit resources.json, not this file.",
-    "interface Env {", "  CF_STACK_PROJECT_ID: string;", "  CF_STACK_REVISION: string;",
-    ...(usesAssets(manifest.project.template) ? ["  ASSETS: Fetcher;"] : []),
-    ...Object.entries(manifest.resources).map(([binding, item]) => `  ${binding}: ${types[item.type]};`),
-    ...(manifest.secrets ?? []).map((name) => `  ${name}: string;`),
-    "}", "",
-  ].join("\n"));
+  await writeFile(
+    path,
+    [
+      "// Generated from resources.json. Edit resources.json, not this file.",
+      "interface Env {",
+      "  CF_STACK_PROJECT_ID: string;",
+      "  CF_STACK_REVISION: string;",
+      ...(usesAssets(manifest.project.template) ? ["  ASSETS: Fetcher;"] : []),
+      ...Object.entries(manifest.resources).map(
+        ([binding, item]) => `  ${binding}: ${types[item.type]};`,
+      ),
+      ...(manifest.secrets ?? []).map((name) => `  ${name}: string;`),
+      "}",
+      "",
+    ].join("\n"),
+  );
 }
 
 async function reconcileResources(root, manifest) {
   try {
-    requireValue(!(await lstat(join(root, "migrations"))).isSymbolicLink(), "Refusing symlinked migrations directory");
-  } catch (error) { if (error.code !== "ENOENT") throw error; }
+    requireValue(
+      !(await lstat(join(root, "migrations"))).isSymbolicLink(),
+      "Refusing symlinked migrations directory",
+    );
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
   for (const [binding, resource] of Object.entries(manifest.resources)) {
     if (resource.type !== "d1") continue;
     const path = join(root, "migrations", binding);
     await mkdir(path, { recursive: true });
-    if ((await lstat(path)).isSymbolicLink()) throw new StackError("UNSAFE_PATH", "Refusing symlinked migrations directory", { exitCode: 6 });
-    await writeFile(join(path, ".gitkeep"), "", { flag: "wx" }).catch((error) => { if (error.code !== "EEXIST") throw error; });
+    if ((await lstat(path)).isSymbolicLink())
+      throw new StackError("UNSAFE_PATH", "Refusing symlinked migrations directory", {
+        exitCode: 6,
+      });
+    await writeFile(join(path, ".gitkeep"), "", { flag: "wx" }).catch((error) => {
+      if (error.code !== "EEXIST") throw error;
+    });
   }
   await writeTypes(root, manifest);
 }
 
-export async function createProject({ name, directory, visibility = "private", template = "worker", resources = [], crons = [], secrets = [], dryRun = false }) {
+export async function createProject({
+  name,
+  directory,
+  visibility = "private",
+  template = "worker",
+  resources = [],
+  crons = [],
+  secrets = [],
+  dryRun = false,
+}) {
   requireValue(TEMPLATES.includes(template), `--template must be ${TEMPLATES.join(", ")}`);
   let manifest;
   try {
@@ -149,21 +238,58 @@ export async function createProject({ name, directory, visibility = "private", t
   const root = resolve(directory ?? name);
   try {
     await lstat(root);
-    throw new StackError("PATH_EXISTS", `Target already exists: ${root}. No files were overwritten.`, { exitCode: 3 });
-  } catch (error) { if (error.code !== "ENOENT") throw error; }
-  if (dryRun) return { dryRun: true, directory: root, name, visibility, template, resources, crons, remoteChanges: false };
+    throw new StackError(
+      "PATH_EXISTS",
+      `Target already exists: ${root}. No files were overwritten.`,
+      { exitCode: 3 },
+    );
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
+  if (dryRun)
+    return {
+      dryRun: true,
+      directory: root,
+      name,
+      visibility,
+      template,
+      resources,
+      crons,
+      remoteChanges: false,
+    };
   await mkdir(dirname(root), { recursive: true });
   await mkdir(root); // Exclusive target creation; never overwrite an existing directory.
   await copyTemplates(root, name, template);
-  await writeFile(join(root, "scripts/manifest.mjs"), await readFile(new URL("./manifest.mjs", import.meta.url)));
-  await writeFile(join(root, "scripts/env.mjs"), await readFile(new URL("./envfile.mjs", import.meta.url)));
+  await writeFile(
+    join(root, "scripts/manifest.mjs"),
+    await readFile(new URL("./manifest.mjs", import.meta.url)),
+  );
+  await writeFile(
+    join(root, "scripts/env.mjs"),
+    await readFile(new URL("./envfile.mjs", import.meta.url)),
+  );
   await atomicJson(join(root, "resources.json"), manifest);
   await atomicJson(join(root, "resources.schema.json"), resourceSchema);
   await reconcileResources(root, manifest);
-  return { directory: root, projectId: manifest.project.id, name, visibility, template, resources: manifest.resources, remoteChanges: false };
+  return {
+    directory: root,
+    projectId: manifest.project.id,
+    name,
+    visibility,
+    template,
+    resources: manifest.resources,
+    remoteChanges: false,
+  };
 }
 
-export async function addResource({ directory = process.cwd(), type, binding, name, cron, dryRun = false }) {
+export async function addResource({
+  directory = process.cwd(),
+  type,
+  binding,
+  name,
+  cron,
+  dryRun = false,
+}) {
   const root = resolve(directory);
   await loadProject(root); // Never create lock metadata outside a valid project.
   const apply = async () => {
@@ -174,13 +300,19 @@ export async function addResource({ directory = process.cwd(), type, binding, na
       if (type === "cron") {
         requireValue(cron, "add cron requires --schedule");
         unchanged = manifest.crons.includes(cron);
-        updated = validateManifest({ ...manifest, crons: unchanged ? manifest.crons : [...manifest.crons, cron] });
+        updated = validateManifest({
+          ...manifest,
+          crons: unchanged ? manifest.crons : [...manifest.crons, cron],
+        });
       } else {
         requireValue(TYPES.includes(type), "Resource type must be kv, d1, r2, or cron");
         requireValue(binding, "Specify --binding, for example --binding DB");
         const existing = manifest.resources[binding];
         if (existing) {
-          requireValue(existing.type === type && (!name || existing.name === name), `Binding ${binding} already exists with different settings; nothing was overwritten.`);
+          requireValue(
+            existing.type === type && (!name || existing.name === name),
+            `Binding ${binding} already exists with different settings; nothing was overwritten.`,
+          );
           updated = manifest;
           unchanged = true;
         } else updated = withResource(manifest, type, binding, name);
@@ -193,7 +325,16 @@ export async function addResource({ directory = process.cwd(), type, binding, na
       await reconcileResources(root, updated);
       if (!unchanged) await atomicJson(join(root, "resources.json"), updated);
     }
-    return { dryRun, directory: root, unchanged, type, binding, resource: updated.resources[binding], crons: updated.crons, remoteChanges: false };
+    return {
+      dryRun,
+      directory: root,
+      unchanged,
+      type,
+      binding,
+      resource: updated.resources[binding],
+      crons: updated.crons,
+      remoteChanges: false,
+    };
   };
   return dryRun ? apply() : withLock(root, "project", apply);
 }
@@ -204,7 +345,11 @@ async function assertSecretSupport(root) {
   // build cannot read.
   const script = await readFile(join(root, "scripts/manifest.mjs"), "utf8").catch(() => "");
   if (!script.includes("secrets")) {
-    throw new StackError("ENV_UPGRADE_REQUIRED", "This project was generated before 0.3.0 and its scripts do not support declared secrets. Create a new project, or update scripts/manifest.mjs, scripts/types.mjs, scripts/deploy.mjs, cloudflare.config.ts and the deploy workflow from the current template.", { exitCode: 4, guide: "environment" });
+    throw new StackError(
+      "ENV_UPGRADE_REQUIRED",
+      "This project was generated before 0.3.0 and its scripts do not support declared secrets. Create a new project, or update scripts/manifest.mjs, scripts/types.mjs, scripts/deploy.mjs, cloudflare.config.ts and the deploy workflow from the current template.",
+      { exitCode: 4, guide: "environment" },
+    );
   }
 }
 
@@ -215,7 +360,7 @@ export async function addSecret({ directory = process.cwd(), name, dryRun = fals
   const apply = async () => {
     const manifest = await loadProject(root);
     let updated;
-    let unchanged = false;
+    let unchanged;
     try {
       requireValue(name, "add secret requires a NAME");
       unchanged = (manifest.secrets ?? []).includes(name);
@@ -227,7 +372,14 @@ export async function addSecret({ directory = process.cwd(), name, dryRun = fals
       await writeTypes(root, updated);
       if (!unchanged) await atomicJson(join(root, "resources.json"), updated);
     }
-    return { dryRun, directory: root, unchanged, name, secrets: updated.secrets ?? [], remoteChanges: false };
+    return {
+      dryRun,
+      directory: root,
+      unchanged,
+      name,
+      secrets: updated.secrets ?? [],
+      remoteChanges: false,
+    };
   };
   return dryRun ? apply() : withLock(root, "project", apply);
 }
@@ -243,7 +395,14 @@ export async function removeSecret({ directory = process.cwd(), name, dryRun = f
       await writeTypes(root, updated);
       await atomicJson(join(root, "resources.json"), updated);
     }
-    return { dryRun, directory: root, unchanged, name, secrets: updated.secrets ?? [], remoteChanges: false };
+    return {
+      dryRun,
+      directory: root,
+      unchanged,
+      name,
+      secrets: updated.secrets ?? [],
+      remoteChanges: false,
+    };
   };
   return dryRun ? apply() : withLock(root, "project", apply);
 }

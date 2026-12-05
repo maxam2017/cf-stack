@@ -2,14 +2,14 @@
 
 ## Common flags
 
-| Flag | Meaning |
-| --- | --- |
+| Flag                | Meaning                                                     |
+| ------------------- | ----------------------------------------------------------- |
 | `--directory`, `-d` | Target project directory; for create, exact new target path |
-| `--non-interactive` | Never prompt; fail on missing required inputs |
-| `--json` | One JSON result on stdout; also disables prompts |
-| `--dry-run` | Offline preview; no files or remote resources are changed |
-| `--yes`, `-y` | Approve documented remote setup, not arbitrary deletion |
-| `--help`, `-h` | Help; combine with `--json` for machine-readable options |
+| `--non-interactive` | Never prompt; fail on missing required inputs               |
+| `--json`            | One JSON result on stdout; also disables prompts            |
+| `--dry-run`         | Offline preview; no files or remote resources are changed   |
+| `--yes`, `-y`       | Approve documented remote setup, not arbitrary deletion     |
+| `--help`, `-h`      | Help; combine with `--json` for machine-readable options    |
 
 Without a TTY, the CLI never starts a wizard. Progress is written to stderr.
 Dry-run describes intended operations; it does not certify cloud access.
@@ -134,15 +134,15 @@ cloud accounts. Neither command guarantees cloud authentication.
 
 ## Exit codes
 
-| Code | Meaning |
-| --- | --- |
-| 0 | Success |
-| 1 | Unexpected internal failure |
-| 2 | Invalid arguments/input or cancellation |
-| 3 | Binding, ownership, target, path or working-tree conflict |
-| 4 | Missing prerequisite, authentication, permission or plan support |
-| 5 | External command, response or deployment failure |
-| 6 | Explicit approval or safety requirement not satisfied |
-| 7 | Local operation lock or shared production guard coordination failed |
+| Code | Meaning                                                             |
+| ---- | ------------------------------------------------------------------- |
+| 0    | Success                                                             |
+| 1    | Unexpected internal failure                                         |
+| 2    | Invalid arguments/input or cancellation                             |
+| 3    | Binding, ownership, target, path or working-tree conflict           |
+| 4    | Missing prerequisite, authentication, permission or plan support    |
+| 5    | External command, response or deployment failure                    |
+| 6    | Explicit approval or safety requirement not satisfied               |
+| 7    | Local operation lock or shared production guard coordination failed |
 
 Parse `error.code` for specific recovery; do not rely on human message wording.

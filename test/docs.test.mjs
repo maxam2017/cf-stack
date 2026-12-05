@@ -12,7 +12,10 @@ test("docs build includes both languages, versioned links and package manager ex
   assert.match(index, /Project components/);
   assert.match(index, /CLI usage/);
   assert.match(index, /Supported configurations/);
-  assert.doesNotMatch(index, /Small project\. Complete stack|Designed for humans and agents|No generator lock-in|agent-friendly/);
+  assert.doesNotMatch(
+    index,
+    /Small project\. Complete stack|Designed for humans and agents|No generator lock-in|agent-friendly/,
+  );
   assert.match(index, /<script src="\/cf-stack\/docs\.js" defer><\/script>/);
   assert.doesNotMatch(index, /<script>/);
   assert.match(index, /aria-label="Documentation"/);
@@ -36,19 +39,35 @@ test("docs build includes both languages, versioned links and package manager ex
   for (const versionPrefix of ["", `v${pkg.version}/`]) {
     for (const language of ["", "zh-TW/"]) {
       for (const page of pages) {
-        const html = await readFile(join("docs/dist", versionPrefix, language,
-          page.replace(/\.md$/, ".html")), "utf8");
+        const html = await readFile(
+          join("docs/dist", versionPrefix, language, page.replace(/\.md$/, ".html")),
+          "utf8",
+        );
         assert.ok(html.includes(`<html lang="${language ? "zh-TW" : "en"}">`));
-        assert.doesNotMatch(html, /<main[^>]*><div class="package-managers"/,
-          "no page-level package manager selector");
+        assert.doesNotMatch(
+          html,
+          /<main[^>]*><div class="package-managers"/,
+          "no page-level package manager selector",
+        );
         assert.match(html, /class="skip-link" href="#main-content"/);
         assert.match(html, /<details class="mobile-nav">/);
         assert.match(html, /class="toc"/);
         assert.match(html, /href="https:\/\/www\.npmjs\.com\/package\/cf-stack">npm<\/a>/);
-        assert.equal((html.match(/class="copy-icon"[^>]*aria-hidden="true"/g) ?? []).length,
-          (html.match(/class="code-block"/g) ?? []).length);
-        await access(join("docs/dist", versionPrefix, language, "fonts/inter-latin-wght-normal.woff2"));
-        await access(join("docs/dist", versionPrefix, language, "fonts/jetbrains-mono-latin-wght-normal.woff2"));
+        assert.equal(
+          (html.match(/class="copy-icon"[^>]*aria-hidden="true"/g) ?? []).length,
+          (html.match(/class="code-block"/g) ?? []).length,
+        );
+        await access(
+          join("docs/dist", versionPrefix, language, "fonts/inter-latin-wght-normal.woff2"),
+        );
+        await access(
+          join(
+            "docs/dist",
+            versionPrefix,
+            language,
+            "fonts/jetbrains-mono-latin-wght-normal.woff2",
+          ),
+        );
         await access(join("docs/dist", versionPrefix, language, "fonts/Inter-LICENSE.txt"));
         await access(join("docs/dist", versionPrefix, language, "fonts/JetBrainsMono-LICENSE.txt"));
         const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
@@ -56,15 +75,24 @@ test("docs build includes both languages, versioned links and package manager ex
         for (const [, anchor] of html.matchAll(/href="#([^"]+)"/g)) {
           assert.ok(ids.includes(decodeURIComponent(anchor)), `missing anchor: ${anchor}`);
         }
-        assert.equal((html.match(/class="code-block"/g) ?? []).length,
-          (html.match(/data-copy-code /g) ?? []).length, "every fenced code block has a copy button");
-        assert.doesNotMatch(html, /Small project\. Complete stack|Native Workers\. Explicit infrastructure|unofficial Cloudflare toolkit/);
+        assert.equal(
+          (html.match(/class="code-block"/g) ?? []).length,
+          (html.match(/data-copy-code /g) ?? []).length,
+          "every fenced code block has a copy button",
+        );
+        assert.doesNotMatch(
+          html,
+          /Small project\. Complete stack|Native Workers\. Explicit infrastructure|unofficial Cloudflare toolkit/,
+        );
         const pagePath = page === "index.md" ? "" : page.replace(/\.md$/, ".html");
         assert.ok(html.includes(`href="/cf-stack/${versionPrefix}${pagePath}"`));
         assert.ok(html.includes(`href="/cf-stack/${versionPrefix}zh-TW/${pagePath}"`));
         for (const [, url] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
           if (/^https?:/.test(url)) continue;
-          const resolved = new URL(url, `https://docs.example/cf-stack/${versionPrefix}${language}${pagePath}`);
+          const resolved = new URL(
+            url,
+            `https://docs.example/cf-stack/${versionPrefix}${language}${pagePath}`,
+          );
           assert.ok(resolved.pathname.startsWith("/cf-stack/"));
           let path = resolved.pathname.slice("/cf-stack/".length);
           if (!path || path.endsWith("/")) path += "index.html";
@@ -87,14 +115,17 @@ test("docs build includes both languages, versioned links and package manager ex
   assert.match(chinese, /class="code-toolbar".*data-select-manager="npm".*data-copy-code/);
   assert.match(chinese, /data-copy-label="複製" data-copied-label="已複製"/);
   const css = await readFile("docs/dist/style.css", "utf8");
-  assert.match(css, /--accent: oklch\(68\.7% \.208 38\.8\)/);
+  assert.match(css, /--accent: oklch\(68\.7% 0?\.208 38\.8\)/);
   assert.match(css, /--link: var\(--accent\)/);
   assert.doesNotMatch(css, /#175fba|#86b7ff/);
   assert.match(css, /font-family: "Inter Variable"/);
   assert.match(css, /font-family: "JetBrains Mono Variable"/);
   for (const [, declarations] of css.matchAll(/[^{}]*:hover[^{}]*\{([^{}]*)\}/g)) {
-    assert.doesNotMatch(declarations, /(?:^|[;{])\s*color\s*:/,
-      "hover preserves text and icon colors");
+    assert.doesNotMatch(
+      declarations,
+      /(?:^|[;{])\s*color\s*:/,
+      "hover preserves text and icon colors",
+    );
   }
 });
 
@@ -105,8 +136,10 @@ test("quick starts recommend OAuth and link to manual token fallback", async () 
     assert.doesNotMatch(guide, /export CF_STACK_BOOTSTRAP_TOKEN|not reliably available/);
     assert.match(guide, /\]\(setup\.md\)/);
     const setup = await readFile(join("docs", language, "setup.md"), "utf8");
-    assert.ok(setup.indexOf("npx cf auth login --use-keyring") <
-      setup.indexOf("export CF_STACK_BOOTSTRAP_TOKEN"));
+    assert.ok(
+      setup.indexOf("npx cf auth login --use-keyring") <
+        setup.indexOf("export CF_STACK_BOOTSTRAP_TOKEN"),
+    );
     assert.match(setup, /account_api_tokens:create/);
   }
   const template = await readFile("templates/worker/README.md", "utf8");

@@ -9,12 +9,12 @@ and GitHub Actions.
 
 ## Templates
 
-| Template | Stack |
-| --- | --- |
-| `worker` (default) | TypeScript Worker |
-| `backend` | Hono + TypeScript |
-| `frontend` | React + Vite SPA, Workers Static Assets |
-| `fullstack` | React + Vite SPA and Hono `/api/*` in one Worker |
+| Template           | Stack                                            |
+| ------------------ | ------------------------------------------------ |
+| `worker` (default) | TypeScript Worker                                |
+| `backend`          | Hono + TypeScript                                |
+| `frontend`         | React + Vite SPA, Workers Static Assets          |
+| `fullstack`        | React + Vite SPA and Hono `/api/*` in one Worker |
 
 ```sh
 npx cf-stack create my-app --template fullstack
@@ -50,6 +50,7 @@ To run from a source checkout:
 
 ```sh
 npm install
+npm run build
 node bin/cf-stack.js create my-service
 # Or npm link, then use cf-stack.
 ```
@@ -96,6 +97,9 @@ Terraform >=1.10 <2, gh, an initialized Cloudflare account and a GitHub account
 that can create repositories, environments and Actions secrets.
 
 ```sh
+npm run lint
+npm run format:check
+npm run typecheck
 npm test
 npm run test:template
 npm run test:package
@@ -104,6 +108,24 @@ npm run docs:dev
 npm run docs:build
 npm pack --dry-run
 ```
+
+### Code maintenance
+
+- ESLint checks JavaScript and TypeScript; Prettier owns formatting. Run
+  `npm run format` before review. `npm run check` enforces both in CI.
+- TypeScript migration is incremental. Strictly checked sources in `typed/*.mts`
+  compile to `dist/*.mjs`, with small re-exports in `src/` preserving existing
+  runtime import paths. Edit the
+  TypeScript sources, not their ignored generated outputs. `npm install` /
+  `npm ci`, tests, checks and packing build them automatically.
+- The error boundary and subprocess transport are migrated first. Remaining
+  `src/*.mjs` modules can be migrated individually; this is not yet a fully typed
+  CLI. Generated projects remain independent and need no CLI build tooling.
+- Comments should explain intent, invariants, ownership, secret handling and
+  recovery tradeoffs—not narrate obvious statements. Document important function
+  contracts and keep comments updated with behavior.
+- Keep mechanical formatting separate from behavioral changes when reviewing.
+  External JSON still needs runtime validation; static types are not validation.
 
 Local docs: http://127.0.0.1:4173/cf-stack/
 

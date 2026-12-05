@@ -8,7 +8,7 @@
 - `resources.json` gains a validated `secrets` list. It drives `src/env.d.ts`,
   local `bindings.secret()` bindings and deployment validation.
 - Adds `cf-stack add secret` and `cf-stack env init|keygen|set|unset|seal|
-  unseal|check|show|ci-key`; values are accepted only through a hidden prompt
+unseal|check|show|ci-key`; values are accepted only through a hidden prompt
   or `--stdin`.
 - Generated projects include `scripts/env.mjs` and `env:seal`, `env:unseal`,
   `env:check`, `env:show` npm scripts with `age-encryption` as a devDependency.

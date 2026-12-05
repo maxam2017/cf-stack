@@ -5,9 +5,9 @@
 
 ## 兩種值
 
-| 種類 | 名稱 | 送達位置 | 儲存 |
-| --- | --- | --- | --- |
-| 公開 | `VITE_*` | 建置時寫入瀏覽器 bundle | 加密於 `.env.age` |
+| 種類     | 名稱                 | 送達位置                  | 儲存              |
+| -------- | -------------------- | ------------------------- | ----------------- |
+| 公開     | `VITE_*`             | 建置時寫入瀏覽器 bundle   | 加密於 `.env.age` |
 | 僅伺服器 | `API_KEY` 等大寫名稱 | Worker 的 `c.env.API_KEY` | 加密於 `.env.age` |
 
 只有 `VITE_*` 會進入瀏覽器。請勿把伺服器專用值放進 `VITE_*` 名稱。由於明文
@@ -15,15 +15,15 @@
 
 ## 檔案
 
-| 檔案 | 用途 | Git |
-| --- | --- | --- |
-| `.env` | 工作用值 | 忽略 |
-| `.env.example` | 名稱與說明 | 提交 |
-| `.env.recipients` | age 公鑰（非機密） | 提交 |
-| `.env.age` | ASCII armor 加密值 | 提交 |
-| `.env.age.meta.json` | 名稱、recipient 雜湊、密封時間 | 提交 |
-| `~/.config/cf-stack/age.key` | 你的私密身分 | 絕不提交 |
-| `resources.json` | `secrets` 列出伺服器名稱 | 提交 |
+| 檔案                         | 用途                           | Git      |
+| ---------------------------- | ------------------------------ | -------- |
+| `.env`                       | 工作用值                       | 忽略     |
+| `.env.example`               | 名稱與說明                     | 提交     |
+| `.env.recipients`            | age 公鑰（非機密）             | 提交     |
+| `.env.age`                   | ASCII armor 加密值             | 提交     |
+| `.env.age.meta.json`         | 名稱、recipient 雜湊、密封時間 | 提交     |
+| `~/.config/cf-stack/age.key` | 你的私密身分                   | 絕不提交 |
+| `resources.json`             | `secrets` 列出伺服器名稱       | 提交     |
 
 `.env` 中的鍵名不是機密，提交的中介資料也絕不含值。可用
 `CF_STACK_AGE_KEY_FILE` 指定其他身分檔路徑。

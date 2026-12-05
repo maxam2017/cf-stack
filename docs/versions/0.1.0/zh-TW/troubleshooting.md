@@ -3,38 +3,38 @@
 先執行 `cf-stack status --json` 與 `cf-stack doctor --json`。
 不要在 issue 中貼上憑證、Terraform state、二進位 plan 或原始 token 回應。
 
-| 錯誤 | 處理方式 |
-| --- | --- |
-| `INVALID_INPUT` / `INVALID_MANIFEST` | 閱讀 CLI 說明與 schema 並修正輸入，不要原樣重試 |
-| `BINDING_CONFLICT` | 為新資源選擇未使用的程式碼綁定，例如 KV `CACHE`、D1 `DB`、R2 `FILES`；不要改既有資源名稱來繞過 |
-| `CONFIRMATION_REQUIRED` | 檢查 dry-run，確認範圍後以 `--yes` 授權 setup |
-| `DEPENDENCIES_MISSING` / `LOCKFILE_MISSING` | 在產生的專案安裝 npm 依賴 |
-| `UNSUPPORTED_CF_VERSION` | 還原固定版本的 cf 與 lockfile |
-| `AUTH_ENV_CONFLICT` | 移除 Global API key 環境變數，改用 `CF_STACK_BOOTSTRAP_TOKEN` 或 cf OAuth |
-| `TOKEN_PROVISIONING_REQUIRED` | Cloudflare 拒絕建立帳號 token；用 `cf auth whoami --json` 檢查 `account_api_tokens:create`，或建立有 Account API Tokens: Edit 的 Account API token 並設定 `CF_STACK_BOOTSTRAP_TOKEN` |
-| `BOOTSTRAP_TOKEN_INSUFFICIENT` | 初始 token 須有 Account API Tokens: Edit 與全部待配置權限 |
-| `MISSING_PERMISSION` | 憑證無法取得所需權限群組；確認帳號角色、scopes 或初始 token。Account Settings Read 等不可選取的基本群組，只要 token 建立 API 接受即可使用 |
-| `ENVIRONMENT_UNAVAILABLE` | GitHub 拒絕 production environment 或 secrets；檢查 visibility、方案支援及 gh 管理權限，不會退回 repository secrets |
-| `GITHUB_SECRET_UPLOAD_FAILED` | GitHub 無法儲存 production environment secret；確認 gh 驗證後重試 |
-| `RESOURCE_EXISTS` | 檢查所有權或換專案名稱，不要強制接管 |
-| `SETUP_TARGET_CHANGED` | 還原原始識別與目標，或建立獨立專案 |
-| `SECRET_CONFLICT` | 手動檢查自行配置的憑證，不會靜默覆寫 |
-| `R2_UNAVAILABLE` | 手動啟用 R2，確認初始 token 的 R2 權限，再續接 setup |
-| `WORKERS_SUBDOMAIN_REQUIRED` | 在 Dashboard 初始化 workers.dev 後重試 |
-| `R2_LOCK_PROBE_FAILED` | 檢查權限範圍、傳播延遲與條件式寫入，不要停用鎖定 |
-| `STATE_BUCKET_MISSING` | 恢復 state，不要建立空白替代品 |
-| `DIRTY_WORKTREE` | 自行檢查並 commit；setup 不會提交無關工作 |
-| `GIT_REMOTE_CONFLICT` / `GIT_ROOT_CONFLICT` | 修正儲存庫邊界，不要丟棄工作 |
-| `OPERATION_LOCKED` | 檢查鎖定主機／PID，不要移除使用中的鎖定 |
-| `PRODUCTION_GUARD_REQUIRED` | 安裝已提交的 guard 工作流程／腳本並更新 Deploy concurrency；`--yes` 不能略過 |
-| `PRODUCTION_GUARD_ACTIVE` / `_TIMEOUT` | 等待記錄的 guard／部署結束，不要取消無關的使用中執行 |
-| `PRODUCTION_GUARD_LOST` / `_EXPIRING` | 停止憑證操作，檢查 `productionLease`，以新租約重跑 |
-| `PRODUCTION_GUARD_RELEASE_FAILED` / `_RECOVERY_REQUIRED` | 不要 push；手動取消前確認執行屬於這次 setup |
-| `PRODUCTION_GUARD_UNAVAILABLE` / `_IDENTITY_MISMATCH` | 修正 Actions／Contents 權限，不要繞過互斥機制或取消識別不符的執行 |
-| `DESTRUCTIVE_CHANGE` | 閱讀[破壞性變更](destructive-changes.md) |
-| `DEPLOYMENT_FAILED` | 開啟 `workflowUrl`，修正程式碼、遷移或方案限制；資源會保留，再重跑 setup |
-| `HOMEPAGE_UPDATE_FAILED` | 部署成功，但 website 更新失敗；修正 gh 管理權限後重跑 setup |
-| `SMOKE_TEST_FAILED` | 檢查發佈版本、DNS 與 runtime log，保留資料 |
+| 錯誤                                                     | 處理方式                                                                                                                                                                             |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `INVALID_INPUT` / `INVALID_MANIFEST`                     | 閱讀 CLI 說明與 schema 並修正輸入，不要原樣重試                                                                                                                                      |
+| `BINDING_CONFLICT`                                       | 為新資源選擇未使用的程式碼綁定，例如 KV `CACHE`、D1 `DB`、R2 `FILES`；不要改既有資源名稱來繞過                                                                                       |
+| `CONFIRMATION_REQUIRED`                                  | 檢查 dry-run，確認範圍後以 `--yes` 授權 setup                                                                                                                                        |
+| `DEPENDENCIES_MISSING` / `LOCKFILE_MISSING`              | 在產生的專案安裝 npm 依賴                                                                                                                                                            |
+| `UNSUPPORTED_CF_VERSION`                                 | 還原固定版本的 cf 與 lockfile                                                                                                                                                        |
+| `AUTH_ENV_CONFLICT`                                      | 移除 Global API key 環境變數，改用 `CF_STACK_BOOTSTRAP_TOKEN` 或 cf OAuth                                                                                                            |
+| `TOKEN_PROVISIONING_REQUIRED`                            | Cloudflare 拒絕建立帳號 token；用 `cf auth whoami --json` 檢查 `account_api_tokens:create`，或建立有 Account API Tokens: Edit 的 Account API token 並設定 `CF_STACK_BOOTSTRAP_TOKEN` |
+| `BOOTSTRAP_TOKEN_INSUFFICIENT`                           | 初始 token 須有 Account API Tokens: Edit 與全部待配置權限                                                                                                                            |
+| `MISSING_PERMISSION`                                     | 憑證無法取得所需權限群組；確認帳號角色、scopes 或初始 token。Account Settings Read 等不可選取的基本群組，只要 token 建立 API 接受即可使用                                            |
+| `ENVIRONMENT_UNAVAILABLE`                                | GitHub 拒絕 production environment 或 secrets；檢查 visibility、方案支援及 gh 管理權限，不會退回 repository secrets                                                                  |
+| `GITHUB_SECRET_UPLOAD_FAILED`                            | GitHub 無法儲存 production environment secret；確認 gh 驗證後重試                                                                                                                    |
+| `RESOURCE_EXISTS`                                        | 檢查所有權或換專案名稱，不要強制接管                                                                                                                                                 |
+| `SETUP_TARGET_CHANGED`                                   | 還原原始識別與目標，或建立獨立專案                                                                                                                                                   |
+| `SECRET_CONFLICT`                                        | 手動檢查自行配置的憑證，不會靜默覆寫                                                                                                                                                 |
+| `R2_UNAVAILABLE`                                         | 手動啟用 R2，確認初始 token 的 R2 權限，再續接 setup                                                                                                                                 |
+| `WORKERS_SUBDOMAIN_REQUIRED`                             | 在 Dashboard 初始化 workers.dev 後重試                                                                                                                                               |
+| `R2_LOCK_PROBE_FAILED`                                   | 檢查權限範圍、傳播延遲與條件式寫入，不要停用鎖定                                                                                                                                     |
+| `STATE_BUCKET_MISSING`                                   | 恢復 state，不要建立空白替代品                                                                                                                                                       |
+| `DIRTY_WORKTREE`                                         | 自行檢查並 commit；setup 不會提交無關工作                                                                                                                                            |
+| `GIT_REMOTE_CONFLICT` / `GIT_ROOT_CONFLICT`              | 修正儲存庫邊界，不要丟棄工作                                                                                                                                                         |
+| `OPERATION_LOCKED`                                       | 檢查鎖定主機／PID，不要移除使用中的鎖定                                                                                                                                              |
+| `PRODUCTION_GUARD_REQUIRED`                              | 安裝已提交的 guard 工作流程／腳本並更新 Deploy concurrency；`--yes` 不能略過                                                                                                         |
+| `PRODUCTION_GUARD_ACTIVE` / `_TIMEOUT`                   | 等待記錄的 guard／部署結束，不要取消無關的使用中執行                                                                                                                                 |
+| `PRODUCTION_GUARD_LOST` / `_EXPIRING`                    | 停止憑證操作，檢查 `productionLease`，以新租約重跑                                                                                                                                   |
+| `PRODUCTION_GUARD_RELEASE_FAILED` / `_RECOVERY_REQUIRED` | 不要 push；手動取消前確認執行屬於這次 setup                                                                                                                                          |
+| `PRODUCTION_GUARD_UNAVAILABLE` / `_IDENTITY_MISMATCH`    | 修正 Actions／Contents 權限，不要繞過互斥機制或取消識別不符的執行                                                                                                                    |
+| `DESTRUCTIVE_CHANGE`                                     | 閱讀[破壞性變更](destructive-changes.md)                                                                                                                                             |
+| `DEPLOYMENT_FAILED`                                      | 開啟 `workflowUrl`，修正程式碼、遷移或方案限制；資源會保留，再重跑 setup                                                                                                             |
+| `HOMEPAGE_UPDATE_FAILED`                                 | 部署成功，但 website 更新失敗；修正 gh 管理權限後重跑 setup                                                                                                                          |
+| `SMOKE_TEST_FAILED`                                      | 檢查發佈版本、DNS 與 runtime log，保留資料                                                                                                                                           |
 
 ## Setup 中途停止
 

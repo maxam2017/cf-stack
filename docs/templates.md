@@ -11,12 +11,12 @@ npx cf-stack create my-app --template fullstack
 Without `--template`, non-interactive creation uses `worker`. The interactive
 wizard asks which template to use, with `worker` selected by default.
 
-| Template | Stack | Application entry points |
-| --- | --- | --- |
-| `worker` | TypeScript Worker | `src/index.ts` |
-| `backend` | Hono + TypeScript | `src/app.ts`, `src/index.ts` |
-| `frontend` | React + Vite + TypeScript | `src/client/App.tsx`, `src/index.ts` |
-| `fullstack` | React + Vite + Hono | `src/client/App.tsx`, `src/app.ts`, `src/index.ts` |
+| Template    | Stack                     | Application entry points                           |
+| ----------- | ------------------------- | -------------------------------------------------- |
+| `worker`    | TypeScript Worker         | `src/index.ts`                                     |
+| `backend`   | Hono + TypeScript         | `src/app.ts`, `src/index.ts`                       |
+| `frontend`  | React + Vite + TypeScript | `src/client/App.tsx`, `src/index.ts`               |
+| `fullstack` | React + Vite + Hono       | `src/client/App.tsx`, `src/app.ts`, `src/index.ts` |
 
 All templates use the same resources.json, Terraform, state bucket, migrations,
 production guard and GitHub deployment workflows. Generated projects do not

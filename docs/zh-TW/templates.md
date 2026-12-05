@@ -11,12 +11,12 @@ npx cf-stack create my-app --template fullstack
 非互動模式未指定 `--template` 時使用 `worker`。
 互動流程會詢問範本，預設選取 `worker`。
 
-| 範本 | 技術組合 | 應用程式進入點 |
-| --- | --- | --- |
-| `worker` | TypeScript Worker | `src/index.ts` |
-| `backend` | Hono + TypeScript | `src/app.ts`、`src/index.ts` |
-| `frontend` | React + Vite + TypeScript | `src/client/App.tsx`、`src/index.ts` |
-| `fullstack` | React + Vite + Hono | `src/client/App.tsx`、`src/app.ts`、`src/index.ts` |
+| 範本        | 技術組合                  | 應用程式進入點                                     |
+| ----------- | ------------------------- | -------------------------------------------------- |
+| `worker`    | TypeScript Worker         | `src/index.ts`                                     |
+| `backend`   | Hono + TypeScript         | `src/app.ts`、`src/index.ts`                       |
+| `frontend`  | React + Vite + TypeScript | `src/client/App.tsx`、`src/index.ts`               |
+| `fullstack` | React + Vite + Hono       | `src/client/App.tsx`、`src/app.ts`、`src/index.ts` |
 
 所有範本共用 resources.json、Terraform、狀態儲存桶、資料庫遷移、
 production guard 及 GitHub 部署工作流程。

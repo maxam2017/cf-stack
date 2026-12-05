@@ -39,7 +39,9 @@ export const isServerName = (name) => SERVER_NAME.test(name) && !isPublicName(na
 
 export const projectPaths = (root) => {
   const base = resolve(root);
-  return Object.fromEntries(Object.entries(ENV_FILES).map(([key, file]) => [key, join(base, file)]));
+  return Object.fromEntries(
+    Object.entries(ENV_FILES).map(([key, file]) => [key, join(base, file)]),
+  );
 };
 
 export async function fileExists(path) {
@@ -60,14 +62,20 @@ async function readText(path) {
 
 function findClosing(body, quote) {
   for (let index = 0; index < body.length; index++) {
-    if (quote === '"' && body[index] === "\\") { index++; continue; }
+    if (quote === '"' && body[index] === "\\") {
+      index++;
+      continue;
+    }
     if (body[index] === quote) return index;
   }
   return -1;
 }
 
 function unescapeDouble(value) {
-  return value.replace(/\\(n|r|t|\\|"|\$)/g, (_, code) => ({ n: "\n", r: "\r", t: "\t", "\\": "\\", '"': '"', $: "$" })[code]);
+  return value.replace(
+    /\\(n|r|t|\\|"|\$)/g,
+    (_, code) => ({ n: "\n", r: "\r", t: "\t", "\\": "\\", '"': '"', $: "$" })[code],
+  );
 }
 
 /** Returns [{ key, start, end }] line ranges for every assignment, including multi-line values. */
@@ -77,12 +85,21 @@ function scanEntries(lines) {
   while (index < lines.length) {
     const start = index;
     let line = lines[index].trimStart();
-    if (!line || line.startsWith("#")) { index++; continue; }
+    if (!line || line.startsWith("#")) {
+      index++;
+      continue;
+    }
     if (line.startsWith("export ")) line = line.slice(7).trimStart();
     const equals = line.indexOf("=");
-    if (equals === -1) { index++; continue; }
+    if (equals === -1) {
+      index++;
+      continue;
+    }
     const key = line.slice(0, equals).trim();
-    if (!NAME.test(key)) { index++; continue; }
+    if (!NAME.test(key)) {
+      index++;
+      continue;
+    }
     const raw = line.slice(equals + 1).trimStart();
     index++;
     if (raw.startsWith('"') || raw.startsWith("'")) {
@@ -120,7 +137,11 @@ export function parseEnv(text) {
       const closing = findClosing(joined, quote);
       value = quote === '"' ? unescapeDouble(joined.slice(0, closing)) : joined.slice(0, closing);
     }
-    if (values.has(key)) throw new EnvError("DUPLICATE_ENV", `${key} is defined more than once in .env; keep one entry.`);
+    if (values.has(key))
+      throw new EnvError(
+        "DUPLICATE_ENV",
+        `${key} is defined more than once in .env; keep one entry.`,
+      );
     values.set(key, value);
   }
   return values;
@@ -152,7 +173,9 @@ export function setEnvLine(text, key, value) {
 
 export function removeEnvLine(text, key) {
   const lines = (text ?? "").replace(/\r\n?/g, "\n").split("\n");
-  const ranges = scanEntries(lines).filter((entry) => entry.key === key).reverse();
+  const ranges = scanEntries(lines)
+    .filter((entry) => entry.key === key)
+    .reverse();
   for (const range of ranges) lines.splice(range.start, range.end - range.start);
   return lines.join("\n");
 }
@@ -168,7 +191,9 @@ export function readRecipients(text) {
 }
 
 export function recipientsHash(recipients) {
-  return `sha256:${createHash("sha256").update([...recipients].sort().join("\n")).digest("hex")}`;
+  return `sha256:${createHash("sha256")
+    .update([...recipients].sort().join("\n"))
+    .digest("hex")}`;
 }
 
 export function configRoot() {
@@ -195,7 +220,10 @@ export async function readIdentity() {
 
 export async function generateIdentityFile({ path = identityPath(), force = false } = {}) {
   if (!force && (await fileExists(path))) {
-    throw new EnvError("KEY_EXISTS", `An age identity already exists at ${path}. Reusing it protects existing .env.age files; back it up instead of replacing it.`);
+    throw new EnvError(
+      "KEY_EXISTS",
+      `An age identity already exists at ${path}. Reusing it protects existing .env.age files; back it up instead of replacing it.`,
+    );
   }
   const age = await loadAge();
   const identity = await age.generateIdentity();
@@ -231,16 +259,30 @@ export async function readEnvFile(root) {
 export async function sealEnv({ root, dryRun = false, allowPublic = false } = {}) {
   const paths = projectPaths(root);
   if (!allowPublic && (await readProjectVisibility(root)) === "public") {
-    throw new EnvError("PUBLIC_REPOSITORY", "Refusing to seal an environment in a public repository. Review the exposure, then pass --allow-public explicitly.");
+    throw new EnvError(
+      "PUBLIC_REPOSITORY",
+      "Refusing to seal an environment in a public repository. Review the exposure, then pass --allow-public explicitly.",
+    );
   }
   const plain = await readText(paths.plain);
-  if (plain === undefined) throw new EnvError("NO_ENV_FILE", "No .env file to seal. Create one first, or run `npm run env:unseal` on another machine.");
+  if (plain === undefined)
+    throw new EnvError(
+      "NO_ENV_FILE",
+      "No .env file to seal. Create one first, or run `npm run env:unseal` on another machine.",
+    );
   if (gitTracked(root, ENV_FILES.plain)) {
-    throw new EnvError("ENV_TRACKED", ".env is tracked by git. Remove it from the index before sealing; only .env.age may be committed.");
+    throw new EnvError(
+      "ENV_TRACKED",
+      ".env is tracked by git. Remove it from the index before sealing; only .env.age may be committed.",
+    );
   }
   const values = parseEnv(plain);
   const recipients = readRecipients(await readText(paths.recipients));
-  if (!recipients.length) throw new EnvError("NO_RECIPIENTS", "No age recipients in .env.recipients. Run `cf-stack env keygen` first.");
+  if (!recipients.length)
+    throw new EnvError(
+      "NO_RECIPIENTS",
+      "No age recipients in .env.recipients. Run `cf-stack env keygen` first.",
+    );
   const keys = [...values.keys()];
   const hash = recipientsHash(recipients);
   if (dryRun) return { dryRun: true, keys, recipients: recipients.length, recipientsHash: hash };
@@ -263,18 +305,27 @@ async function unsealToText(path, identities) {
   try {
     return await decrypter.decrypt(age.armor.decode(armored), "text");
   } catch {
-    throw new EnvError("DECRYPT_FAILED", "This identity cannot decrypt .env.age. Ask a teammate to seal again with your recipient, or restore the correct key.");
+    throw new EnvError(
+      "DECRYPT_FAILED",
+      "This identity cannot decrypt .env.age. Ask a teammate to seal again with your recipient, or restore the correct key.",
+    );
   }
 }
 
 export async function unsealEnv({ root, force = false, dryRun = false } = {}) {
   const paths = projectPaths(root);
   if (!force && (await fileExists(paths.plain))) {
-    throw new EnvError("ENV_EXISTS", "A .env file already exists. Move it aside, or pass --force to replace it.");
+    throw new EnvError(
+      "ENV_EXISTS",
+      "A .env file already exists. Move it aside, or pass --force to replace it.",
+    );
   }
   const identities = await readIdentity();
   if (!identities.length) {
-    throw new EnvError("NO_IDENTITY", `No age identity found. Set CF_STACK_AGE_KEY or restore ${identityPath()} from your password manager.`);
+    throw new EnvError(
+      "NO_IDENTITY",
+      `No age identity found. Set CF_STACK_AGE_KEY or restore ${identityPath()} from your password manager.`,
+    );
   }
   const text = await unsealToText(paths.sealed, identities);
   const keys = [...parseEnv(text).keys()];
@@ -287,7 +338,11 @@ export async function unsealEnv({ root, force = false, dryRun = false } = {}) {
 export async function readMeta(root) {
   const raw = await readText(projectPaths(root).meta);
   if (!raw) return undefined;
-  try { return JSON.parse(raw); } catch { return undefined; }
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return undefined;
+  }
 }
 
 export async function readDeclaredSecrets(root) {
@@ -313,13 +368,22 @@ export async function readProjectVisibility(root) {
 }
 
 function gitTracked(root, file) {
-  const result = spawnSync("git", ["ls-files", "--error-unmatch", "--", file], { cwd: resolve(root), encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 10_000 });
+  const result = spawnSync("git", ["ls-files", "--error-unmatch", "--", file], {
+    cwd: resolve(root),
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "ignore"],
+    timeout: 10_000,
+  });
   return result.status === 0 && Boolean(result.stdout.trim());
 }
 
 async function walk(dir, files = []) {
   let entries;
-  try { entries = await readdir(dir, { withFileTypes: true }); } catch { return files; }
+  try {
+    entries = await readdir(dir, { withFileTypes: true });
+  } catch {
+    return files;
+  }
   for (const entry of entries) {
     const path = join(dir, entry.name);
     if (entry.isDirectory()) await walk(path, files);
@@ -330,16 +394,24 @@ async function walk(dir, files = []) {
 
 /** Returns file names only, never the matching values. */
 export async function scanBuilt(root, secrets) {
-  const values = [...new Set(Object.values(secrets).filter((value) => typeof value === "string" && value.length >= MIN_LEAK_LENGTH))];
+  const values = [
+    ...new Set(
+      Object.values(secrets).filter(
+        (value) => typeof value === "string" && value.length >= MIN_LEAK_LENGTH,
+      ),
+    ),
+  ];
   if (!values.length) return [];
   const rootPath = resolve(root);
   const files = [];
-  for (const relative of [".cloudflare/output", "dist"]) await walk(join(rootPath, relative), files);
+  for (const relative of [".cloudflare/output", "dist"])
+    await walk(join(rootPath, relative), files);
   const found = [];
   for (const file of files) {
     const content = await readFile(file).catch(() => undefined);
     if (!content) continue;
-    if (values.some((value) => content.includes(value))) found.push(file.slice(rootPath.length + 1));
+    if (values.some((value) => content.includes(value)))
+      found.push(file.slice(rootPath.length + 1));
   }
   return found;
 }
@@ -368,16 +440,25 @@ export async function checkEnv({ root, built = false } = {}) {
   };
   const recipients = readRecipients(await readText(paths.recipients));
   report.recipients = recipients.length;
-  if (!recipients.length) report.errors.push("No age recipients in .env.recipients; run `cf-stack env keygen`.");
+  if (!recipients.length)
+    report.errors.push("No age recipients in .env.recipients; run `cf-stack env keygen`.");
   const identities = await readIdentity();
   report.identity = identities.length > 0;
 
   const plain = await readText(paths.plain);
   const values = plain === undefined ? new Map() : parseEnv(plain);
-  if (plain === undefined && !report.sealed) report.warnings.push("No .env or .env.age yet; run `cf-stack env init` and fill .env.");
-  if (report.tracked) report.errors.push(".env is tracked by git. Remove it from the index; only .env.age may be committed.");
-  if (!report.sealed) report.warnings.push("No .env.age yet; run `npm run env:seal` before committing.");
-  if (report.sealed && !report.identity) report.warnings.push("No local age identity; cannot verify .env against .env.age. Restore the key or set CF_STACK_AGE_KEY.");
+  if (plain === undefined && !report.sealed)
+    report.warnings.push("No .env or .env.age yet; run `cf-stack env init` and fill .env.");
+  if (report.tracked)
+    report.errors.push(
+      ".env is tracked by git. Remove it from the index; only .env.age may be committed.",
+    );
+  if (!report.sealed)
+    report.warnings.push("No .env.age yet; run `npm run env:seal` before committing.");
+  if (report.sealed && !report.identity)
+    report.warnings.push(
+      "No local age identity; cannot verify .env against .env.age. Restore the key or set CF_STACK_AGE_KEY.",
+    );
 
   const declared = new Set(report.declared);
   for (const name of declared) if (!values.has(name)) report.missing.push(name);
@@ -389,12 +470,17 @@ export async function checkEnv({ root, built = false } = {}) {
     }
     report.undeclared.push(name);
   }
-  if (report.undeclared.length) report.warnings.push("Undeclared server keys in .env will not reach the Worker; declare them with `cf-stack add secret NAME`.");
+  if (report.undeclared.length)
+    report.warnings.push(
+      "Undeclared server keys in .env will not reach the Worker; declare them with `cf-stack add secret NAME`.",
+    );
 
   const meta = await readMeta(root);
   if (meta?.recipientsHash && meta.recipientsHash !== recipientsHash(recipients)) {
     report.recipientsChanged = true;
-    report.warnings.push("Recipients changed since the last seal; run `npm run env:seal` so every recipient can decrypt.");
+    report.warnings.push(
+      "Recipients changed since the last seal; run `npm run env:seal` so every recipient can decrypt.",
+    );
   }
 
   if (report.sealed && report.identity) {
@@ -411,7 +497,9 @@ export async function checkEnv({ root, built = false } = {}) {
       }
       for (const name of sealedValues.keys()) if (!values.has(name)) report.removed.push(name);
       if (report.added.length || report.changed.length || report.removed.length) {
-        report.warnings.push("`.env` differs from `.env.age`; run `npm run env:seal` to update the sealed file.");
+        report.warnings.push(
+          "`.env` differs from `.env.age`; run `npm run env:seal` to update the sealed file.",
+        );
       }
     }
   }
@@ -419,9 +507,16 @@ export async function checkEnv({ root, built = false } = {}) {
   if (built && report.identity && report.sealed) {
     const sealedValues = await readSealedValues(root, identities).catch(() => undefined);
     if (sealedValues) {
-      const secrets = Object.fromEntries(report.declared.filter((name) => sealedValues.has(name)).map((name) => [name, sealedValues.get(name)]));
+      const secrets = Object.fromEntries(
+        report.declared
+          .filter((name) => sealedValues.has(name))
+          .map((name) => [name, sealedValues.get(name)]),
+      );
       report.clientLeaks = await scanBuilt(root, secrets);
-      if (report.clientLeaks.length) report.errors.push("A server-only secret value appears in the build output; remove it from client code before deploying.");
+      if (report.clientLeaks.length)
+        report.errors.push(
+          "A server-only secret value appears in the build output; remove it from client code before deploying.",
+        );
     }
   }
   return report;
@@ -471,9 +566,14 @@ async function main(argv) {
   const root = process.cwd();
   const [command, ...rest] = argv;
   const flag = (name) => rest.includes(`--${name}`);
-  if (!command || command === "help" || flag("help")) { process.stdout.write(usage); return; }
+  if (!command || command === "help" || flag("help")) {
+    process.stdout.write(usage);
+    return;
+  }
   if (command === "seal") {
-    process.stdout.write(`${JSON.stringify({ ok: true, ...(await sealEnv({ root, dryRun: flag("dry-run"), allowPublic: flag("allow-public") })) })}\n`);
+    process.stdout.write(
+      `${JSON.stringify({ ok: true, ...(await sealEnv({ root, dryRun: flag("dry-run"), allowPublic: flag("allow-public") })) })}\n`,
+    );
     return;
   }
   if (command === "unseal") {
@@ -491,12 +591,16 @@ async function main(argv) {
     const values = parseEnv((await readText(projectPaths(root).plain)) ?? "");
     const meta = await readMeta(root);
     const names = new Set([...values.keys(), ...(meta?.keys ?? [])]);
-    process.stdout.write(`${JSON.stringify([...names].map((name) => ({ name, scope: isPublicName(name) ? "public" : "server" })))}\n`);
+    process.stdout.write(
+      `${JSON.stringify([...names].map((name) => ({ name, scope: isPublicName(name) ? "public" : "server" })))}\n`,
+    );
     return;
   }
   if (command === "keygen") {
     const result = await generateIdentityFile({ path: identityPath() });
-    process.stdout.write(`${JSON.stringify({ ok: true, recipient: result.recipient, path: result.path })}\n`);
+    process.stdout.write(
+      `${JSON.stringify({ ok: true, recipient: result.recipient, path: result.path })}\n`,
+    );
     return;
   }
   throw new EnvError("UNKNOWN_COMMAND", "Unknown env command. Run: node scripts/env.mjs help");
@@ -504,7 +608,9 @@ async function main(argv) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main(process.argv.slice(2)).catch((error) => {
-    process.stderr.write(`${JSON.stringify({ ok: false, code: error.code ?? "ENV_ERROR", message: error.message })}\n`);
+    process.stderr.write(
+      `${JSON.stringify({ ok: false, code: error.code ?? "ENV_ERROR", message: error.message })}\n`,
+    );
     process.exitCode = 1;
   });
 }

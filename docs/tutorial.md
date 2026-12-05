@@ -10,12 +10,12 @@ deployment. The [Quick start](getting-started.md) is the short version.
 
 ## What you will build
 
-| Piece | Example name | Reaches | Stored as |
-| --- | --- | --- | --- |
-| Server secret | `API_KEY` | Worker: `c.env.API_KEY` | Encrypted in `.env.age` |
-| Public value | `VITE_APP_TITLE` | Browser bundle | Encrypted in `.env.age` |
-| D1 database | binding `DB` | Worker: `c.env.DB` | `resources.json` + Terraform |
-| KV namespace | binding `CACHE` | Worker: `c.env.CACHE` | `resources.json` + Terraform |
+| Piece         | Example name     | Reaches                 | Stored as                    |
+| ------------- | ---------------- | ----------------------- | ---------------------------- |
+| Server secret | `API_KEY`        | Worker: `c.env.API_KEY` | Encrypted in `.env.age`      |
+| Public value  | `VITE_APP_TITLE` | Browser bundle          | Encrypted in `.env.age`      |
+| D1 database   | binding `DB`     | Worker: `c.env.DB`      | `resources.json` + Terraform |
+| KV namespace  | binding `CACHE`  | Worker: `c.env.CACHE`   | `resources.json` + Terraform |
 
 The browser never receives `API_KEY`. The Worker never needs the plaintext
 `.env` in production; CI decrypts `.env.age` with the `AGE_KEY` secret.
@@ -321,42 +321,42 @@ that was in the old file.
 
 ## Troubleshooting
 
-| Symptom | Meaning | Fix |
-| --- | --- | --- |
-| `NO_IDENTITY` | No local private key | Restore `age.key`, or set `CF_STACK_AGE_KEY` / `CF_STACK_AGE_KEY_FILE` |
-| `DECRYPT_FAILED` | Your key is not a recipient | Ask for a reseal with your recipient |
-| `ENV_EXISTS` | `.env` already exists | Move it aside, or use `--force` deliberately |
-| `ENV_TRACKED` | `.env` is in git | `git rm --cached .env`, then seal |
-| `NO_RECIPIENTS` | `.env.recipients` is empty | Run `npx cf-stack env init` |
-| `SECRET_NOT_DECLARED` | Name is missing from `resources.json` | Run `npx cf-stack add secret NAME` |
-| `PUBLIC_REPOSITORY` | Public repo guard | Review the exposure; then pass `--allow-public` |
-| `NO_SEALED_ENV` | `ci-key` before sealing | Run `npm run env:seal` first |
-| `ENVIRONMENT_MISSING` | No GitHub production environment | Run `cf-stack setup` first |
-| `ENV_CHECK_FAILED` | Check found an error | Read the names in the report and fix them |
-| `ENV_UPGRADE_REQUIRED` | Project predates 0.3.0 | Update the generated scripts from the current template |
-| Deploy cannot decrypt | Missing or wrong `AGE_KEY` | Rerun `npx cf-stack env ci-key --yes`, reseal, push |
-| Sealed env does not match | Names changed without resealing | Fix declarations, run `npm run env:seal`, push |
-| Old secret still on Worker | Removal is local only | Delete the Worker secret in the Cloudflare dashboard |
-| Values not visible locally | `.env` changed after start | Restart `npm run dev` |
+| Symptom                    | Meaning                               | Fix                                                                    |
+| -------------------------- | ------------------------------------- | ---------------------------------------------------------------------- |
+| `NO_IDENTITY`              | No local private key                  | Restore `age.key`, or set `CF_STACK_AGE_KEY` / `CF_STACK_AGE_KEY_FILE` |
+| `DECRYPT_FAILED`           | Your key is not a recipient           | Ask for a reseal with your recipient                                   |
+| `ENV_EXISTS`               | `.env` already exists                 | Move it aside, or use `--force` deliberately                           |
+| `ENV_TRACKED`              | `.env` is in git                      | `git rm --cached .env`, then seal                                      |
+| `NO_RECIPIENTS`            | `.env.recipients` is empty            | Run `npx cf-stack env init`                                            |
+| `SECRET_NOT_DECLARED`      | Name is missing from `resources.json` | Run `npx cf-stack add secret NAME`                                     |
+| `PUBLIC_REPOSITORY`        | Public repo guard                     | Review the exposure; then pass `--allow-public`                        |
+| `NO_SEALED_ENV`            | `ci-key` before sealing               | Run `npm run env:seal` first                                           |
+| `ENVIRONMENT_MISSING`      | No GitHub production environment      | Run `cf-stack setup` first                                             |
+| `ENV_CHECK_FAILED`         | Check found an error                  | Read the names in the report and fix them                              |
+| `ENV_UPGRADE_REQUIRED`     | Project predates 0.3.0                | Update the generated scripts from the current template                 |
+| Deploy cannot decrypt      | Missing or wrong `AGE_KEY`            | Rerun `npx cf-stack env ci-key --yes`, reseal, push                    |
+| Sealed env does not match  | Names changed without resealing       | Fix declarations, run `npm run env:seal`, push                         |
+| Old secret still on Worker | Removal is local only                 | Delete the Worker secret in the Cloudflare dashboard                   |
+| Values not visible locally | `.env` changed after start            | Restart `npm run dev`                                                  |
 
 When a report contains a name you do not recognize, inspect `.env.example` and
 `resources.json`. Do not print `.env` to debug it.
 
 ## Command map
 
-| Task | Command |
-| --- | --- |
-| Prepare env files and identity | `npx cf-stack env init` |
-| Create an identity explicitly | `npx cf-stack env keygen` |
-| Declare a server name | `npx cf-stack add secret NAME` |
-| Set a value | `npx cf-stack env set NAME` |
-| Set a value from a script | `printf '%s\n' "$VALUE" \| npx cf-stack env set NAME --stdin` |
-| Remove a name and its declaration | `npx cf-stack env unset NAME` |
-| Encrypt `.env` | `npm run env:seal` |
-| Restore `.env` | `npm run env:unseal` |
-| Check names, drift and leaks | `npm run env:check` |
-| List names and scopes | `npx cf-stack env show` |
-| Add the CI identity | `npx cf-stack env ci-key --yes` |
+| Task                              | Command                                                       |
+| --------------------------------- | ------------------------------------------------------------- |
+| Prepare env files and identity    | `npx cf-stack env init`                                       |
+| Create an identity explicitly     | `npx cf-stack env keygen`                                     |
+| Declare a server name             | `npx cf-stack add secret NAME`                                |
+| Set a value                       | `npx cf-stack env set NAME`                                   |
+| Set a value from a script         | `printf '%s\n' "$VALUE" \| npx cf-stack env set NAME --stdin` |
+| Remove a name and its declaration | `npx cf-stack env unset NAME`                                 |
+| Encrypt `.env`                    | `npm run env:seal`                                            |
+| Restore `.env`                    | `npm run env:unseal`                                          |
+| Check names, drift and leaks      | `npm run env:check`                                           |
+| List names and scopes             | `npx cf-stack env show`                                       |
+| Add the CI identity               | `npx cf-stack env ci-key --yes`                               |
 
 `cf-stack env seal` works too; the npm script is the same operation. For a
 public repository, every command that writes ciphertext requires

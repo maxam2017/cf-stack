@@ -16,13 +16,13 @@ setup and deployment. `add` modifies local files only.
 
 ## Project components
 
-| Component | Responsibility |
-| --- | --- |
-| `resources.json` | Resource names, types, Worker bindings, Cron |
-| Terraform | Application KV, D1 and R2 resources |
-| `cf` | bootstrap, local development, Worker deployment |
-| GitHub Actions | Main checks, plan/apply, migrations, deployment, health check |
-| cf-stack | Create, add resources, resumable initial setup |
+| Component        | Responsibility                                                |
+| ---------------- | ------------------------------------------------------------- |
+| `resources.json` | Resource names, types, Worker bindings, Cron                  |
+| Terraform        | Application KV, D1 and R2 resources                           |
+| `cf`             | bootstrap, local development, Worker deployment               |
+| GitHub Actions   | Main checks, plan/apply, migrations, deployment, health check |
+| cf-stack         | Create, add resources, resumable initial setup                |
 
 Each project has a private R2 state bucket and its own credentials. The bucket
 is bootstrapped outside the application's Terraform state.

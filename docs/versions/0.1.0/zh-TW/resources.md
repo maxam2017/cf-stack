@@ -2,11 +2,11 @@
 
 ## 程式碼綁定與實體資源名稱
 
-| 資源 | 預設程式碼綁定 | 實體資源名稱範例 |
-| --- | --- | --- |
-| KV | `env.CACHE` | `my-service-kv-a3f82c` |
-| D1 | `env.DB` | `my-service-d1-91be07` |
-| R2 | `env.FILES` | `my-service-r2-c640ad` |
+| 資源 | 預設程式碼綁定 | 實體資源名稱範例       |
+| ---- | -------------- | ---------------------- |
+| KV   | `env.CACHE`    | `my-service-kv-a3f82c` |
+| D1   | `env.DB`       | `my-service-d1-91be07` |
+| R2   | `env.FILES`    | `my-service-r2-c640ad` |
 
 互動流程詢問的是**程式碼使用的綁定名稱**，不是實體名稱。
 所有資源共用 Worker 的 `env` 命名空間，KV 與 D1 不能同時使用 `TEST`。

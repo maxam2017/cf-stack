@@ -18,8 +18,12 @@ async function check(path) {
 }
 for (const dir of ["bin", "src", "scripts", "templates", "test"]) await check(join(root, dir));
 const pkg = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
-const template = JSON.parse(await readFile(join(root, "templates/worker/package.json.template"), "utf8"));
-if (pkg.devDependencies.cf !== template.devDependencies.cf) throw new Error("CLI contract and Worker template must pin the same cf version");
+const template = JSON.parse(
+  await readFile(join(root, "templates/worker/package.json.template"), "utf8"),
+);
+if (pkg.devDependencies.cf !== template.devDependencies.cf)
+  throw new Error("CLI contract and Worker template must pin the same cf version");
 const lock = JSON.parse(await readFile(join(root, "package-lock.json"), "utf8"));
-if (lock.version !== pkg.version || lock.packages[""].version !== pkg.version) throw new Error("Package and lockfile versions must agree");
+if (lock.version !== pkg.version || lock.packages[""].version !== pkg.version)
+  throw new Error("Package and lockfile versions must agree");
 console.log(`Syntax checked ${count} JavaScript files; cf version pins agree.`);

@@ -1,0 +1,7 @@
+node_modules/
+docs/dist/
+coverage/
+package-lock.json
+dist/
+# Template placeholders are not always valid syntax before project generation.
+**/*.template

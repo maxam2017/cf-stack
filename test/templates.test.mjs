@@ -25,18 +25,34 @@ for (const template of ["worker", "backend", "frontend", "fullstack"]) {
     assert.equal(pkg.scripts.dev, "node scripts/types.mjs && cf dev");
     assert.equal(pkg.scripts.deploy, "node scripts/deploy.mjs");
     assert.equal(pkg.dependencies?.hono !== undefined, ["backend", "fullstack"].includes(template));
-    assert.equal(pkg.dependencies?.react !== undefined, ["frontend", "fullstack"].includes(template));
+    assert.equal(
+      pkg.dependencies?.react !== undefined,
+      ["frontend", "fullstack"].includes(template),
+    );
     assert.equal(pkg.dependencies?.["cf-stack"], undefined);
-    for (const script of ["env:seal", "env:unseal", "env:check", "env:show"]) assert.equal(pkg.scripts[script], `node scripts/env.mjs ${script.split(":")[1]}`);
+    for (const script of ["env:seal", "env:unseal", "env:check", "env:show"])
+      assert.equal(pkg.scripts[script], `node scripts/env.mjs ${script.split(":")[1]}`);
     assert.ok(pkg.devDependencies["age-encryption"]);
-    for (const path of ["TEMPLATE.md", ".env.example", ".github/workflows/deploy.yml", ".github/workflows/setup-guard.yml",
-      "scripts/manifest.mjs", "scripts/env.mjs", "scripts/deploy.mjs", "scripts/types.mjs", "terraform/main.tf"]) {
+    for (const path of [
+      "TEMPLATE.md",
+      ".env.example",
+      ".github/workflows/deploy.yml",
+      ".github/workflows/setup-guard.yml",
+      "scripts/manifest.mjs",
+      "scripts/env.mjs",
+      "scripts/deploy.mjs",
+      "scripts/types.mjs",
+      "terraform/main.tf",
+    ]) {
       await access(join(root, path));
     }
     assert.match(await readFile(join(root, "scripts/deploy.mjs"), "utf8"), /--no-provision/);
     assert.match(await readFile(join(root, ".github/workflows/deploy.yml"), "utf8"), /queue: max/);
     assert.match(await readFile(join(root, ".github/workflows/deploy.yml"), "utf8"), /AGE_KEY/);
-    assert.match(await readFile(join(root, "cloudflare.config.ts"), "utf8"), /bindings\.secret\(\)/);
+    assert.match(
+      await readFile(join(root, "cloudflare.config.ts"), "utf8"),
+      /bindings\.secret\(\)/,
+    );
     const ignore = await readFile(join(root, ".gitignore"), "utf8");
     assert.match(ignore, /!\.env\.age/);
     assert.match(ignore, /!\.env\.recipients/);
@@ -49,7 +65,10 @@ for (const template of ["worker", "backend", "frontend", "fullstack"]) {
       const style = await readFile(join(root, "src/client/style.css"), "utf8");
       assert.match(style, /@font-face/);
       assert.match(style, /prefers-color-scheme: dark/);
-      for (const font of ["inter-latin-wght-normal.woff2", "jetbrains-mono-latin-wght-normal.woff2"]) {
+      for (const font of [
+        "inter-latin-wght-normal.woff2",
+        "jetbrains-mono-latin-wght-normal.woff2",
+      ]) {
         const bytes = await readFile(join(root, "src/client/fonts", font));
         assert.equal(bytes.subarray(0, 4).toString("latin1"), "wOF2");
         assert.ok(bytes.length > 1000);
@@ -73,12 +92,29 @@ for (const template of ["worker", "backend", "frontend", "fullstack"]) {
 test("template previews are offline, default to worker and reject invalid choices before writes", async (t) => {
   const parent = await fixture(t);
   for (const template of ["worker", "backend", "frontend", "fullstack"]) {
-    const result = await createProject({ name: "test-project", directory: join(parent, template), template, dryRun: true });
+    const result = await createProject({
+      name: "test-project",
+      directory: join(parent, template),
+      template,
+      dryRun: true,
+    });
     assert.equal(result.template, template);
     assert.equal(result.remoteChanges, false);
   }
-  assert.equal((await createProject({ name: "test-project", directory: join(parent, "default"), dryRun: true })).template, "worker");
-  await assert.rejects(createProject({ name: "test-project", directory: join(parent, "bad"), template: "../../bad" }), { code: "INVALID_INPUT" });
+  assert.equal(
+    (
+      await createProject({
+        name: "test-project",
+        directory: join(parent, "default"),
+        dryRun: true,
+      })
+    ).template,
+    "worker",
+  );
+  await assert.rejects(
+    createProject({ name: "test-project", directory: join(parent, "bad"), template: "../../bad" }),
+    { code: "INVALID_INPUT" },
+  );
   assert.deepEqual(await readdir(parent), []);
 });
 
@@ -87,7 +123,10 @@ test("legacy manifests without a template remain valid and unchanged", () => {
   delete manifest.project.template;
   assert.equal(validateManifest(manifest), manifest);
   assert.equal(manifest.project.template, undefined);
-  assert.throws(() => validateManifest({ ...manifest, project: { ...manifest.project, template: "unknown" } }), /template/);
+  assert.throws(
+    () => validateManifest({ ...manifest, project: { ...manifest.project, template: "unknown" } }),
+    /template/,
+  );
 });
 
 test("ASSETS is reserved for web templates but remains available in legacy worker projects", async (t) => {
@@ -95,7 +134,10 @@ test("ASSETS is reserved for web templates but remains available in legacy worke
   for (const template of ["frontend", "fullstack"]) {
     const root = join(parent, template);
     await createProject({ name: "test-project", directory: root, template });
-    await assert.rejects(addResource({ directory: root, type: "kv", binding: "ASSETS" }), /ASSETS.*reserved/);
+    await assert.rejects(
+      addResource({ directory: root, type: "kv", binding: "ASSETS" }),
+      /ASSETS.*reserved/,
+    );
     assert.deepEqual((await loadProject(root)).resources, {});
   }
   const root = join(parent, "worker");
@@ -110,11 +152,15 @@ test("web templates reject ASSETS secrets before Terraform and without revealing
     const root = join(parent, template);
     await createProject({ name: "test-project", directory: root, template });
     const result = await run(process.execPath, ["scripts/deploy.mjs"], {
-      cwd: root, allowFailure: true,
+      cwd: root,
+      allowFailure: true,
       env: {
-        CLOUDFLARE_ACCOUNT_ID: "a".repeat(32), CLOUDFLARE_API_TOKEN: "fake-token",
-        TF_STATE_BUCKET: "fake-state", AWS_ACCESS_KEY_ID: "fake-id",
-        AWS_SECRET_ACCESS_KEY: "fake-secret", GITHUB_REF: "refs/heads/main",
+        CLOUDFLARE_ACCOUNT_ID: "a".repeat(32),
+        CLOUDFLARE_API_TOKEN: "fake-token",
+        TF_STATE_BUCKET: "fake-state",
+        AWS_ACCESS_KEY_ID: "fake-id",
+        AWS_SECRET_ACCESS_KEY: "fake-secret",
+        GITHUB_REF: "refs/heads/main",
         CF_STACK_WORKER_SECRETS: '{"ASSETS":"private-secret-sentinel"}',
       },
     });

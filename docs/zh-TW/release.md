@@ -7,7 +7,7 @@
 - `resources.json` 新增經驗證的 `secrets` 清單，驅動 `src/env.d.ts`、本機
   `bindings.secret()` 綁定與部署驗證。
 - 新增 `cf-stack add secret` 與 `cf-stack env init|keygen|set|unset|seal|
-  unseal|check|show|ci-key`；值只能透過隱藏提示或 `--stdin` 傳入。
+unseal|check|show|ci-key`；值只能透過隱藏提示或 `--stdin` 傳入。
 - 產生的專案包含 `scripts/env.mjs` 與 `env:seal`、`env:unseal`、
   `env:check`、`env:show` npm scripts，並以 `age-encryption` 為
   devDependency。

@@ -8,9 +8,17 @@ const managers = ["npm", "pnpm", "yarn", "bun"];
 
 function button(dataset) {
   return {
-    dataset, attributes: {}, handlers: {}, disabled: true, textContent: "",
-    setAttribute(name, value) { this.attributes[name] = value; },
-    addEventListener(name, handler) { this.handlers[name] = handler; },
+    dataset,
+    attributes: {},
+    handlers: {},
+    disabled: true,
+    textContent: "",
+    setAttribute(name, value) {
+      this.attributes[name] = value;
+    },
+    addEventListener(name, handler) {
+      this.handlers[name] = handler;
+    },
   };
 }
 
@@ -20,11 +28,13 @@ function block({ alternatives = true, chinese = false } = {}) {
     hidden: manager !== "npm" && manager !== "plain",
     textContent: manager === "plain" ? '{\n  "ok": true\n}\n' : `${manager} example\n`,
   }));
-  const buttons = alternatives ? managers.map((manager) => {
-    const element = button({ selectManager: manager });
-    element.attributes["aria-pressed"] = String(manager === "npm");
-    return element;
-  }) : [];
+  const buttons = alternatives
+    ? managers.map((manager) => {
+        const element = button({ selectManager: manager });
+        element.attributes["aria-pressed"] = String(manager === "npm");
+        return element;
+      })
+    : [];
   const copy = button({
     copyLabel: chinese ? "複製" : "Copy",
     copiedLabel: chinese ? "已複製" : "Copied",
@@ -32,7 +42,10 @@ function block({ alternatives = true, chinese = false } = {}) {
   });
   const status = { textContent: "" };
   return {
-    buttons, examples, copy, status,
+    buttons,
+    examples,
+    copy,
+    status,
     querySelectorAll(selector) {
       if (selector === "[data-package-manager]") return examples;
       if (selector === "[data-select-manager]") return buttons;
@@ -82,7 +95,9 @@ test("each code block switches independently and copies only its visible example
 test("copy preserves plain code formatting and localizes feedback", async () => {
   const plain = block({ alternatives: false, chinese: true });
   let copied;
-  start([plain], async (text) => { copied = text; });
+  start([plain], async (text) => {
+    copied = text;
+  });
   assert.equal(plain.copy.disabled, false);
   await plain.copy.handlers.click();
   assert.equal(copied, '{\n  "ok": true\n}\n');
@@ -92,7 +107,9 @@ test("copy preserves plain code formatting and localizes feedback", async () => 
 
 test("clipboard failures are reported without claiming success", async () => {
   const example = block();
-  start([example], async () => { throw new Error("Permission denied"); });
+  start([example], async () => {
+    throw new Error("Permission denied");
+  });
   await example.copy.handlers.click();
   assert.equal(example.status.textContent, "Copy failed");
   assert.equal(example.copy.dataset.copyState, "idle");
@@ -101,7 +118,13 @@ test("clipboard failures are reported without claiming success", async () => {
 test("a delayed copy result cannot mark a newly selected example as copied", async () => {
   const example = block();
   let finish;
-  start([example], () => new Promise((resolve) => { finish = resolve; }));
+  start(
+    [example],
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
   const pending = example.copy.handlers.click();
   example.buttons[1].handlers.click();
   finish();

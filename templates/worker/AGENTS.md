@@ -1,7 +1,7 @@
 # Agent operating instructions
 
 This project runs independently of the cf-stack generator.
-Template: `__TEMPLATE_ID__` (__TEMPLATE_STACK__). Read `TEMPLATE.md` for its layout.
+Template: `__TEMPLATE_ID__` (**TEMPLATE_STACK**). Read `TEMPLATE.md` for its layout.
 For frontend/fullstack, keep `/health` and `/api/*` routed to the Worker before
 SPA fallback. `ASSETS` is reserved; keep bindings/secrets out of client modules
 and public `VITE_*` values. Do not change project.template to convert source.
@@ -64,4 +64,4 @@ On failure, report the error code, completed steps and documentation URL.
 Resume setup rather than deleting/recreating data. Terraform delete/replace is
 blocked unless explicitly authorized using the documented manual workflow.
 
-Documentation: __CF_STACK_DOCS__/agents.html
+Documentation: **CF_STACK_DOCS**/agents.html

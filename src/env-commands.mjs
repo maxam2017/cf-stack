@@ -1,3 +1,7 @@
+/**
+ * CLI policy around the standalone environment encryption module.
+ * Accept secret values through stdin or hidden prompts, never argv or reports.
+ */
 import { chmod, lstat, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -6,10 +10,26 @@ import { readJson } from "./files.mjs";
 import { run } from "./process.mjs";
 import { StackError, requireValue } from "./errors.mjs";
 import {
-  EnvError, checkEnv, generateIdentityFile, generateTransientIdentity, identityPath,
-  identityRecipient, isPublicName, isValidName, isServerName, parseEnv, readEnvFile,
-  readIdentity, readMeta, readRecipients, removeEnvLine, sealEnv,
-  sealedEnvExists, setEnvLine, summarizeCheck, unsealEnv,
+  EnvError,
+  checkEnv,
+  generateIdentityFile,
+  generateTransientIdentity,
+  identityPath,
+  identityRecipient,
+  isPublicName,
+  isValidName,
+  isServerName,
+  parseEnv,
+  readEnvFile,
+  readIdentity,
+  readMeta,
+  readRecipients,
+  removeEnvLine,
+  sealEnv,
+  sealedEnvExists,
+  setEnvLine,
+  summarizeCheck,
+  unsealEnv,
 } from "./envfile.mjs";
 
 const ENV_MODULE = fileURLToPath(new URL("./envfile.mjs", import.meta.url));
@@ -49,15 +69,21 @@ const GITIGNORE_BLOCK = `# Plaintext env and generated client overrides stay loc
 
 function envFailure(error) {
   if (!(error instanceof EnvError)) return error;
-  const exitCode = ["ENV_TRACKED", "KEY_EXISTS", "ENV_EXISTS"].includes(error.code) ? 3
-    : ["NO_ENV_FILE", "NO_SEALED_ENV", "NO_IDENTITY", "DECRYPT_FAILED", "NO_RECIPIENTS"].includes(error.code) ? 4 : 2;
+  const exitCode = ["ENV_TRACKED", "KEY_EXISTS", "ENV_EXISTS"].includes(error.code)
+    ? 3
+    : ["NO_ENV_FILE", "NO_SEALED_ENV", "NO_IDENTITY", "DECRYPT_FAILED", "NO_RECIPIENTS"].includes(
+          error.code,
+        )
+      ? 4
+      : 2;
   return new StackError(error.code, error.message, { exitCode, guide: "environment" });
 }
 
 async function exists(path) {
   try {
     const info = await lstat(path);
-    if (info.isSymbolicLink()) throw new StackError("UNSAFE_PATH", `Refusing symlink: ${path}`, { exitCode: 6 });
+    if (info.isSymbolicLink())
+      throw new StackError("UNSAFE_PATH", `Refusing symlink: ${path}`, { exitCode: 6 });
     return info.isFile();
   } catch (error) {
     if (error.code === "ENOENT") return false;
@@ -86,7 +112,10 @@ async function ensureScripts(directory) {
   pkg.scripts ??= {};
   let changed = false;
   for (const [name, command] of Object.entries(ENV_SCRIPTS)) {
-    if (!Object.hasOwn(pkg.scripts, name)) { pkg.scripts[name] = command; changed = true; }
+    if (!Object.hasOwn(pkg.scripts, name)) {
+      pkg.scripts[name] = command;
+      changed = true;
+    }
   }
   pkg.devDependencies ??= {};
   if (!Object.hasOwn(pkg.devDependencies, "age-encryption")) {
@@ -103,7 +132,10 @@ async function ensureGitignore(directory) {
   const lines = current.replace(/\r\n?/g, "\n").split("\n");
   const missing = GITIGNORE_BLOCK.split("\n").filter((line) => line && !lines.includes(line));
   if (!missing.length) return false;
-  await writeFile(path, `${current}${current && !current.endsWith("\n") ? "\n" : ""}${missing.join("\n")}\n`);
+  await writeFile(
+    path,
+    `${current}${current && !current.endsWith("\n") ? "\n" : ""}${missing.join("\n")}\n`,
+  );
   return true;
 }
 
@@ -113,9 +145,14 @@ async function updateRecipients(directory, entries, dryRun) {
   const existing = readRecipients(current);
   const added = entries.filter((entry) => entry && !existing.includes(entry));
   for (const entry of added) {
-    if (!RECIPIENT.test(entry)) throw new StackError("INVALID_RECIPIENT", `Not an age public key: ${entry.slice(0, 12)}…`, { exitCode: 2, guide: "environment" });
+    if (!RECIPIENT.test(entry))
+      throw new StackError("INVALID_RECIPIENT", `Not an age public key: ${entry.slice(0, 12)}…`, {
+        exitCode: 2,
+        guide: "environment",
+      });
   }
-  if (!added.length && current !== undefined) return { path, recipients: existing, added, changed: false };
+  if (!added.length && current !== undefined)
+    return { path, recipients: existing, added, changed: false };
   const body = `${current ?? RECIPIENTS_HEADER}${current && !current.endsWith("\n") ? "\n" : ""}${added.join("\n")}${added.length ? "\n" : ""}`;
   if (!dryRun) await writeFile(path, body);
   return { path, recipients: [...existing, ...added], added, changed: true };
@@ -124,14 +161,25 @@ async function updateRecipients(directory, entries, dryRun) {
 export async function initEnv(options = {}) {
   try {
     return await initEnvUnsafe(options);
-  } catch (error) { throw envFailure(error); }
+  } catch (error) {
+    throw envFailure(error);
+  }
 }
 
-async function initEnvUnsafe({ directory = process.cwd(), recipients: extra = [], allowPublic = false, dryRun = false }) {
+async function initEnvUnsafe({
+  directory = process.cwd(),
+  recipients: extra = [],
+  allowPublic = false,
+  dryRun = false,
+}) {
   const root = resolve(directory);
   const manifest = await loadProject(root);
   if (manifest.project.visibility === "public" && !allowPublic) {
-    throw new StackError("PUBLIC_REPOSITORY", "Refusing to prepare encrypted environment files in a public repository. Review the exposure, then pass --allow-public explicitly.", { exitCode: 6, guide: "environment" });
+    throw new StackError(
+      "PUBLIC_REPOSITORY",
+      "Refusing to prepare encrypted environment files in a public repository. Review the exposure, then pass --allow-public explicitly.",
+      { exitCode: 6, guide: "environment" },
+    );
   }
   const filesChanged = [];
   const identities = await readIdentity();
@@ -158,9 +206,16 @@ async function initEnvUnsafe({ directory = process.cwd(), recipients: extra = []
   const updated = await updateRecipients(root, [recipient, ...extra], dryRun);
   if (updated.changed) filesChanged.push(".env.recipients");
   return {
-    directory: root, project: manifest.project.name, visibility: manifest.project.visibility,
-    dryRun, identityCreated, identityPath: identityPath(), recipient, recipients: updated.recipients,
-    filesChanged, remoteChanges: false,
+    directory: root,
+    project: manifest.project.name,
+    visibility: manifest.project.visibility,
+    dryRun,
+    identityCreated,
+    identityPath: identityPath(),
+    recipient,
+    recipients: updated.recipients,
+    filesChanged,
+    remoteChanges: false,
   };
 }
 
@@ -168,30 +223,60 @@ export async function keygen({ directory = process.cwd(), dryRun = false } = {})
   try {
     if (dryRun) {
       const path = identityPath();
-      return { directory: resolve(directory), identityPath: path, exists: await exists(path), dryRun: true, remoteChanges: false };
+      return {
+        directory: resolve(directory),
+        identityPath: path,
+        exists: await exists(path),
+        dryRun: true,
+        remoteChanges: false,
+      };
     }
     const result = await generateIdentityFile();
-    return { directory: resolve(directory), identityPath: result.path, recipient: result.recipient, dryRun: false, remoteChanges: false };
-  } catch (error) { throw envFailure(error); }
+    return {
+      directory: resolve(directory),
+      identityPath: result.path,
+      recipient: result.recipient,
+      dryRun: false,
+      remoteChanges: false,
+    };
+  } catch (error) {
+    throw envFailure(error);
+  }
 }
 
-export async function sealProject({ directory = process.cwd(), dryRun = false, allowPublic = false }) {
+export async function sealProject({
+  directory = process.cwd(),
+  dryRun = false,
+  allowPublic = false,
+}) {
   try {
-    return { directory: resolve(directory), ...(await sealEnv({ root: directory, dryRun, allowPublic })) };
-  } catch (error) { throw envFailure(error); }
+    return {
+      directory: resolve(directory),
+      ...(await sealEnv({ root: directory, dryRun, allowPublic })),
+    };
+  } catch (error) {
+    throw envFailure(error);
+  }
 }
 
 export async function unsealProject({ directory = process.cwd(), force = false, dryRun = false }) {
   try {
-    return { directory: resolve(directory), ...(await unsealEnv({ root: directory, force, dryRun })) };
-  } catch (error) { throw envFailure(error); }
+    return {
+      directory: resolve(directory),
+      ...(await unsealEnv({ root: directory, force, dryRun })),
+    };
+  } catch (error) {
+    throw envFailure(error);
+  }
 }
 
 export async function checkProject({ directory = process.cwd(), built = false }) {
   try {
     const report = summarizeCheck(await checkEnv({ root: directory, built }));
     return { directory: resolve(directory), ...report };
-  } catch (error) { throw envFailure(error); }
+  } catch (error) {
+    throw envFailure(error);
+  }
 }
 
 export async function showProject({ directory = process.cwd() }) {
@@ -205,8 +290,11 @@ export async function showProject({ directory = process.cwd() }) {
   return {
     directory: root,
     keys: [...names].sort().map((name) => ({
-      name, scope: isPublicName(name) ? "public" : "server",
-      declared: declared.has(name), present: values.has(name), sealed: sealedKeys.has(name),
+      name,
+      scope: isPublicName(name) ? "public" : "server",
+      declared: declared.has(name),
+      present: values.has(name),
+      sealed: sealedKeys.has(name),
     })),
     remoteChanges: false,
   };
@@ -215,12 +303,23 @@ export async function showProject({ directory = process.cwd() }) {
 export async function setValue({ directory = process.cwd(), name, value, dryRun = false }) {
   const root = resolve(directory);
   const manifest = await loadProject(root);
-  requireValue(isValidName(name), "Environment names use letters, digits and underscores, and cannot start with a digit.");
+  requireValue(
+    isValidName(name),
+    "Environment names use letters, digits and underscores, and cannot start with a digit.",
+  );
   if (isServerName(name) && !(manifest.secrets ?? []).includes(name)) {
-    throw new StackError("SECRET_NOT_DECLARED", `${name} is server-only but not declared. Run: cf-stack add secret ${name}`, { exitCode: 2, guide: "environment" });
+    throw new StackError(
+      "SECRET_NOT_DECLARED",
+      `${name} is server-only but not declared. Run: cf-stack add secret ${name}`,
+      { exitCode: 2, guide: "environment" },
+    );
   }
   if (!isPublicName(name) && !isServerName(name)) {
-    throw new StackError("INVALID_ENV_NAME", "Use VITE_* for public values or an uppercase server name such as API_KEY.", { exitCode: 2, guide: "environment" });
+    throw new StackError(
+      "INVALID_ENV_NAME",
+      "Use VITE_* for public values or an uppercase server name such as API_KEY.",
+      { exitCode: 2, guide: "environment" },
+    );
   }
   const current = (await readEnvFile(root)) ?? "";
   parseEnv(current); // Reject duplicates instead of silently keeping the first value.
@@ -229,12 +328,21 @@ export async function setValue({ directory = process.cwd(), name, value, dryRun 
   const example = await readFile(examplePath, "utf8").catch(() => EXAMPLE);
   const exampleText = setEnvLine(example, name, "");
   if (!dryRun) {
-    if (!(await exists(join(root, ".env")))) await writeFile(join(root, ".env"), "", { mode: 0o600 });
+    if (!(await exists(join(root, ".env"))))
+      await writeFile(join(root, ".env"), "", { mode: 0o600 });
     await writeFile(join(root, ".env"), text, { mode: 0o600 });
     await chmod(join(root, ".env"), 0o600);
     if (exampleText !== example) await writeFile(examplePath, exampleText);
   }
-  return { directory: root, name, scope: isPublicName(name) ? "public" : "server", dryRun, updated: true, exampleUpdated: exampleText !== example, remoteChanges: false };
+  return {
+    directory: root,
+    name,
+    scope: isPublicName(name) ? "public" : "server",
+    dryRun,
+    updated: true,
+    exampleUpdated: exampleText !== example,
+    remoteChanges: false,
+  };
 }
 
 export async function unsetValue({ directory = process.cwd(), name, dryRun = false }) {
@@ -258,40 +366,110 @@ export async function unsetValue({ directory = process.cwd(), name, dryRun = fal
 async function ensureSealedDeploySupport(root) {
   const script = await readFile(join(root, "scripts/deploy.mjs"), "utf8").catch(() => "");
   if (!script.includes("sealedEnvExists")) {
-    throw new StackError("ENV_UPGRADE_REQUIRED", "This project's scripts/deploy.mjs predates the sealed environment workflow. Update the generated deployment scripts from the current template before adding a CI key.", { exitCode: 4, guide: "environment" });
+    throw new StackError(
+      "ENV_UPGRADE_REQUIRED",
+      "This project's scripts/deploy.mjs predates the sealed environment workflow. Update the generated deployment scripts from the current template before adding a CI key.",
+      { exitCode: 4, guide: "environment" },
+    );
   }
 }
 
-export async function ciKey({ directory = process.cwd(), repo, yes = false, allowPublic = false, dryRun = false }) {
+export async function ciKey({
+  directory = process.cwd(),
+  repo,
+  yes = false,
+  allowPublic = false,
+  dryRun = false,
+}) {
   const root = resolve(directory);
   const manifest = await loadProject(root);
   if (manifest.project.visibility === "public" && !allowPublic) {
-    throw new StackError("PUBLIC_REPOSITORY", "Refusing to add a CI key to a public repository. Review the exposure, then pass --allow-public explicitly.", { exitCode: 6, guide: "environment" });
+    throw new StackError(
+      "PUBLIC_REPOSITORY",
+      "Refusing to add a CI key to a public repository. Review the exposure, then pass --allow-public explicitly.",
+      { exitCode: 6, guide: "environment" },
+    );
   }
   if (!(await sealedEnvExists(root))) {
-    throw new StackError("NO_SEALED_ENV", "Create and seal the environment first: npm run env:seal", { exitCode: 4, guide: "environment" });
+    throw new StackError(
+      "NO_SEALED_ENV",
+      "Create and seal the environment first: npm run env:seal",
+      { exitCode: 4, guide: "environment" },
+    );
   }
   await ensureSealedDeploySupport(root);
   const saved = await readJson(join(root, ".cf-stack/setup.json"));
   const target = repo ?? saved?.repo;
   if (!target) {
-    throw new StackError("REPOSITORY_REQUIRED", "No setup journal repository found. Run cf-stack setup first, or pass --repo owner/name.", { exitCode: 4, guide: "setup" });
+    throw new StackError(
+      "REPOSITORY_REQUIRED",
+      "No setup journal repository found. Run cf-stack setup first, or pass --repo owner/name.",
+      { exitCode: 4, guide: "setup" },
+    );
   }
-  requireValue(/^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(target), "--repo must be owner/name");
-  if (dryRun) return { directory: root, repo: target, secret: "AGE_KEY", dryRun: true, remoteChanges: false, resealRequired: true };
-  if (!yes) throw new StackError("CONFIRMATION_REQUIRED", "This writes the AGE_KEY production secret on GitHub. Review the target, then pass --yes.", { exitCode: 6, guide: "environment" });
-  const environment = await run("gh", ["api", `repos/${target}/environments/production`], { cwd: root, allowFailure: true });
+  requireValue(
+    /^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(target),
+    "--repo must be owner/name",
+  );
+  if (dryRun)
+    return {
+      directory: root,
+      repo: target,
+      secret: "AGE_KEY",
+      dryRun: true,
+      remoteChanges: false,
+      resealRequired: true,
+    };
+  if (!yes)
+    throw new StackError(
+      "CONFIRMATION_REQUIRED",
+      "This writes the AGE_KEY production secret on GitHub. Review the target, then pass --yes.",
+      { exitCode: 6, guide: "environment" },
+    );
+  const environment = await run("gh", ["api", `repos/${target}/environments/production`], {
+    cwd: root,
+    allowFailure: true,
+  });
   if (environment.code !== 0) {
     if (/\b404\b/.test(environment.stderr)) {
-      throw new StackError("ENVIRONMENT_MISSING", "GitHub production environment was not found. Run cf-stack setup before adding a CI key.", { exitCode: 4, guide: "setup" });
+      throw new StackError(
+        "ENVIRONMENT_MISSING",
+        "GitHub production environment was not found. Run cf-stack setup before adding a CI key.",
+        { exitCode: 4, guide: "setup" },
+      );
     }
-    throw new StackError("GITHUB_ACCESS_FAILED", "Cannot inspect the GitHub production environment. Check gh authentication and repository access. The key was not stored locally.", { exitCode: 4, retryable: true, guide: "setup" });
+    throw new StackError(
+      "GITHUB_ACCESS_FAILED",
+      "Cannot inspect the GitHub production environment. Check gh authentication and repository access. The key was not stored locally.",
+      { exitCode: 4, retryable: true, guide: "setup" },
+    );
   }
   const transient = await generateTransientIdentity();
-  const result = await run("gh", ["secret", "set", "AGE_KEY", "--repo", target, "--env", "production"], { cwd: root, input: transient.identity, allowFailure: true });
+  const result = await run(
+    "gh",
+    ["secret", "set", "AGE_KEY", "--repo", target, "--env", "production"],
+    { cwd: root, input: transient.identity, allowFailure: true },
+  );
   if (result.code !== 0) {
-    throw new StackError("GITHUB_SECRET_UPLOAD_FAILED", "GitHub could not store AGE_KEY. Check gh authentication and production environment access. The key was not stored locally.", { exitCode: 5, retryable: true, details: { tool: "gh", exitCode: result.code }, guide: "environment" });
+    throw new StackError(
+      "GITHUB_SECRET_UPLOAD_FAILED",
+      "GitHub could not store AGE_KEY. Check gh authentication and production environment access. The key was not stored locally.",
+      {
+        exitCode: 5,
+        retryable: true,
+        details: { tool: "gh", exitCode: result.code },
+        guide: "environment",
+      },
+    );
   }
   const recipients = await updateRecipients(root, [transient.recipient], false);
-  return { directory: root, repo: target, secret: "AGE_KEY", recipient: transient.recipient, recipients: recipients.recipients, resealRequired: true, remoteChanges: true };
+  return {
+    directory: root,
+    repo: target,
+    secret: "AGE_KEY",
+    recipient: transient.recipient,
+    recipients: recipients.recipients,
+    resealRequired: true,
+    remoteChanges: true,
+  };
 }

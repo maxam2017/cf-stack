@@ -6,9 +6,17 @@ import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { createProject, addSecret, addResource, loadProject } from "../src/project.mjs";
 import { createManifest, withSecret } from "../src/manifest.mjs";
-import { initEnv, checkProject, showProject, ciKey, keygen } from "../src/env-commands.mjs";
+import { initEnv, ciKey, keygen } from "../src/env-commands.mjs";
 import {
-  checkEnv, generateIdentityFile, generateTransientIdentity, parseEnv, readMeta, scanBuilt, sealEnv, summarizeCheck, unsealEnv,
+  checkEnv,
+  generateIdentityFile,
+  generateTransientIdentity,
+  parseEnv,
+  readMeta,
+  scanBuilt,
+  sealEnv,
+  summarizeCheck,
+  unsealEnv,
 } from "../src/envfile.mjs";
 import { setupPlan } from "../src/setup.mjs";
 import { run } from "../src/process.mjs";
@@ -40,11 +48,16 @@ function childEnv(keyPath, extra = {}) {
   return { CF_STACK_AGE_KEY: "", CF_STACK_AGE_KEY_FILE: keyPath, ...extra };
 }
 
-const deployEnv = (keyPath, extra = {}) => childEnv(keyPath, {
-  CLOUDFLARE_ACCOUNT_ID: "a".repeat(32), CLOUDFLARE_API_TOKEN: "fake-token",
-  TF_STATE_BUCKET: "fake-state", AWS_ACCESS_KEY_ID: "fake-id",
-  AWS_SECRET_ACCESS_KEY: "fake-secret", GITHUB_REF: "refs/heads/main", ...extra,
-});
+const deployEnv = (keyPath, extra = {}) =>
+  childEnv(keyPath, {
+    CLOUDFLARE_ACCOUNT_ID: "a".repeat(32),
+    CLOUDFLARE_API_TOKEN: "fake-token",
+    TF_STATE_BUCKET: "fake-state",
+    AWS_ACCESS_KEY_ID: "fake-id",
+    AWS_SECRET_ACCESS_KEY: "fake-secret",
+    GITHUB_REF: "refs/heads/main",
+    ...extra,
+  });
 
 test("secret declarations drive schema, types and binding conflicts", async (t) => {
   const { root } = await fixture(t);
@@ -56,12 +69,18 @@ test("secret declarations drive schema, types and binding conflicts", async (t) 
 
   await addSecret({ directory: root, name: "API_KEY" });
   assert.deepEqual((await loadProject(root)).secrets, ["API_KEY"]);
-  await assert.rejects(addResource({ directory: root, type: "kv", binding: "API_KEY" }), /conflicts with a declared secret/);
+  await assert.rejects(
+    addResource({ directory: root, type: "kv", binding: "API_KEY" }),
+    /conflicts with a declared secret/,
+  );
 
   assert.throws(() => withSecret(createManifest("test-project"), "VITE_PUBLIC"), /public/);
   assert.throws(() => withSecret(createManifest("test-project"), "CF_STACK_X"), /reserved/);
   assert.throws(() => withSecret(createManifest("test-project"), "lower_case"), /uppercase/);
-  assert.throws(() => withSecret(createManifest("test-project", "private", "frontend"), "ASSETS"), /reserved/);
+  assert.throws(
+    () => withSecret(createManifest("test-project", "private", "frontend"), "ASSETS"),
+    /reserved/,
+  );
 });
 
 test("seal encrypts, unseal restores, and reports expose names only", async (t) => {
@@ -91,7 +110,10 @@ test("seal encrypts, unseal restores, and reports expose names only", async (t) 
   await writeFile(otherKeyPath, `${otherIdentity}\n`);
   process.env.CF_STACK_AGE_KEY_FILE = otherKeyPath;
   try {
-    await assert.rejects(unsealEnv({ root, force: true }), (error) => error.code === "DECRYPT_FAILED");
+    await assert.rejects(
+      unsealEnv({ root, force: true }),
+      (error) => error.code === "DECRYPT_FAILED",
+    );
   } finally {
     process.env.CF_STACK_AGE_KEY_FILE = keyPath;
   }
@@ -137,7 +159,10 @@ test("check reports drift and undeclared keys without including values", async (
   await addSecret({ directory: root, name: "API_KEY" });
   await writeFile(join(root, ".env"), `API_KEY=${sentinel}\n`);
   await sealEnv({ root });
-  await writeFile(join(root, ".env"), `API_KEY=changed-${sentinel}\nUNDECLARED_KEY=other-${sentinel}\n`);
+  await writeFile(
+    join(root, ".env"),
+    `API_KEY=changed-${sentinel}\nUNDECLARED_KEY=other-${sentinel}\n`,
+  );
 
   const checked = summarizeCheck(await checkEnv({ root }));
   assert.deepEqual(checked.changed, ["API_KEY"]);
@@ -165,7 +190,13 @@ test("CLI env flow never accepts or echoes values", async (t) => {
   const { parent, root } = await fixture(t);
   const keyPath = identityEnv(t, parent);
   const env = childEnv(keyPath);
-  const invoke = (args, input) => run(process.execPath, [cli, ...args, "--directory", root, "--json"], { cwd: root, env, input, allowFailure: true });
+  const invoke = (args, input) =>
+    run(process.execPath, [cli, ...args, "--directory", root, "--json"], {
+      cwd: root,
+      env,
+      input,
+      allowFailure: true,
+    });
 
   assert.equal((await invoke(["env", "init"])).code, 0);
   assert.equal((await invoke(["add", "secret", "API_KEY"])).code, 0);
@@ -202,7 +233,15 @@ test("generated scripts/env.mjs works without cf-stack installed", async (t) => 
   const keyPath = identityEnv(t, parent);
   await symlink(join(repoRoot, "node_modules"), join(root, "node_modules"), "dir");
   const env = childEnv(keyPath);
-  assert.equal((await run(process.execPath, [cli, "env", "init", "--directory", root, "--json"], { cwd: root, env })).code, 0);
+  assert.equal(
+    (
+      await run(process.execPath, [cli, "env", "init", "--directory", root, "--json"], {
+        cwd: root,
+        env,
+      })
+    ).code,
+    0,
+  );
   await addSecret({ directory: root, name: "API_KEY" });
   await writeFile(join(root, ".env"), `API_KEY=${sentinel}\n`);
 
@@ -213,7 +252,11 @@ test("generated scripts/env.mjs works without cf-stack installed", async (t) => 
   const unsealed = await run(process.execPath, ["scripts/env.mjs", "unseal"], { cwd: root, env });
   assert.equal(unsealed.code, 0);
   assert.match(await readFile(join(root, ".env"), "utf8"), new RegExp(sentinel));
-  const checked = await run(process.execPath, ["scripts/env.mjs", "check"], { cwd: root, env, allowFailure: true });
+  const checked = await run(process.execPath, ["scripts/env.mjs", "check"], {
+    cwd: root,
+    env,
+    allowFailure: true,
+  });
   assert.equal(checked.code, 0);
   assert.doesNotMatch(checked.stdout + checked.stderr, new RegExp(sentinel));
 });
@@ -221,9 +264,12 @@ test("generated scripts/env.mjs works without cf-stack installed", async (t) => 
 test("deployment refuses unreadable sealed env, mixed sources and undeclared keys", async (t) => {
   const { parent, root } = await fixture(t);
   const keyPath = identityEnv(t, parent);
-  const deploy = (extra) => run(process.execPath, ["scripts/deploy.mjs"], {
-    cwd: root, allowFailure: true, env: deployEnv(keyPath, extra),
-  });
+  const deploy = (extra) =>
+    run(process.execPath, ["scripts/deploy.mjs"], {
+      cwd: root,
+      allowFailure: true,
+      env: deployEnv(keyPath, extra),
+    });
 
   await writeFile(join(root, ".env.age"), "not-a-real-age-file\n");
   const missingIdentity = await deploy({ CF_STACK_AGE_KEY_FILE: join(parent, "absent.key") });
@@ -244,7 +290,8 @@ test("deployment refuses unreadable sealed env, mixed sources and undeclared key
   await sealEnv({ root });
 
   const missingSecret = await run(process.execPath, ["scripts/deploy.mjs"], {
-    cwd: root, allowFailure: true,
+    cwd: root,
+    allowFailure: true,
     env: deployEnv(keyPath, { CF_STACK_AGE_KEY: await readFile(keyPath, "utf8") }),
   });
   assert.notEqual(missingSecret.code, 0);
@@ -271,12 +318,21 @@ test("dry-run never creates an identity or restores .env", async (t) => {
 
 test("projects created before the sealed workflow are refused instead of half-upgraded", async (t) => {
   const { root } = await fixture(t);
-  await writeFile(join(root, "scripts/manifest.mjs"), "export function validateManifest(value) { return value; }\n");
-  await assert.rejects(addSecret({ directory: root, name: "API_KEY" }), (error) => error.code === "ENV_UPGRADE_REQUIRED");
+  await writeFile(
+    join(root, "scripts/manifest.mjs"),
+    "export function validateManifest(value) { return value; }\n",
+  );
+  await assert.rejects(
+    addSecret({ directory: root, name: "API_KEY" }),
+    (error) => error.code === "ENV_UPGRADE_REQUIRED",
+  );
   assert.deepEqual((await loadProject(root)).secrets, []);
 
   await writeFile(join(root, ".env.age"), "ciphertext-placeholder\n");
-  await writeFile(join(root, "scripts/deploy.mjs"), "// legacy deploy without sealed environment support\n");
+  await writeFile(
+    join(root, "scripts/deploy.mjs"),
+    "// legacy deploy without sealed environment support\n",
+  );
   await assert.rejects(
     ciKey({ directory: root, repo: "owner/name", yes: true }),
     (error) => error.code === "ENV_UPGRADE_REQUIRED",

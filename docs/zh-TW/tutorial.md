@@ -9,12 +9,12 @@
 
 ## 你會建立什麼
 
-| 項目 | 範例名稱 | 送達位置 | 儲存方式 |
-| --- | --- | --- | --- |
-| 伺服器 secret | `API_KEY` | Worker：`c.env.API_KEY` | 加密於 `.env.age` |
-| 公開值 | `VITE_APP_TITLE` | 瀏覽器 bundle | 加密於 `.env.age` |
-| D1 資料庫 | 綁定 `DB` | Worker：`c.env.DB` | `resources.json` + Terraform |
-| KV 命名空間 | 綁定 `CACHE` | Worker：`c.env.CACHE` | `resources.json` + Terraform |
+| 項目          | 範例名稱         | 送達位置                | 儲存方式                     |
+| ------------- | ---------------- | ----------------------- | ---------------------------- |
+| 伺服器 secret | `API_KEY`        | Worker：`c.env.API_KEY` | 加密於 `.env.age`            |
+| 公開值        | `VITE_APP_TITLE` | 瀏覽器 bundle           | 加密於 `.env.age`            |
+| D1 資料庫     | 綁定 `DB`        | Worker：`c.env.DB`      | `resources.json` + Terraform |
+| KV 命名空間   | 綁定 `CACHE`     | Worker：`c.env.CACHE`   | `resources.json` + Terraform |
 
 瀏覽器永遠不會收到 `API_KEY`。正式環境的 Worker 不需要明文 `.env`；
 CI 會用 `AGE_KEY` secret 解密 `.env.age`。
@@ -305,42 +305,42 @@ recipients、密封、提交，並輪替舊檔中的所有值。
 
 ## 疑難排解
 
-| 症狀 | 意義 | 處理 |
-| --- | --- | --- |
-| `NO_IDENTITY` | 本機沒有私鑰 | 還原 `age.key`，或設定 `CF_STACK_AGE_KEY` / `CF_STACK_AGE_KEY_FILE` |
-| `DECRYPT_FAILED` | 你的金鑰不是 recipient | 請對方用你的 recipient 重新密封 |
-| `ENV_EXISTS` | `.env` 已存在 | 移走它，或明確使用 `--force` |
-| `ENV_TRACKED` | `.env` 已被 git 追蹤 | 先 `git rm --cached .env`，再密封 |
-| `NO_RECIPIENTS` | `.env.recipients` 是空的 | 執行 `npx cf-stack env init` |
-| `SECRET_NOT_DECLARED` | 名稱不在 `resources.json` | 執行 `npx cf-stack add secret NAME` |
-| `PUBLIC_REPOSITORY` | 公開儲存庫防護 | 審查曝光風險，再傳入 `--allow-public` |
-| `NO_SEALED_ENV` | 尚未密封就執行 `ci-key` | 先執行 `npm run env:seal` |
-| `ENVIRONMENT_MISSING` | 沒有 GitHub production environment | 先執行 `cf-stack setup` |
-| `ENV_CHECK_FAILED` | 檢查發現錯誤 | 依報告中的名稱修正 |
-| `ENV_UPGRADE_REQUIRED` | 專案早於 0.3.0 | 依目前範本更新產生的腳本 |
-| 部署無法解密 | `AGE_KEY` 缺少或不符 | 重新執行 `npx cf-stack env ci-key --yes`、重新密封、push |
-| 密封環境與宣告不符 | 改名後沒有重新密封 | 修正宣告、執行 `npm run env:seal`、push |
-| Worker 仍有舊 secret | 移除只影響本機 | 在 Cloudflare 儀表板刪除 Worker secret |
-| 本機看不到新值 | 啟動後才修改 `.env` | 重新啟動 `npm run dev` |
+| 症狀                   | 意義                               | 處理                                                                |
+| ---------------------- | ---------------------------------- | ------------------------------------------------------------------- |
+| `NO_IDENTITY`          | 本機沒有私鑰                       | 還原 `age.key`，或設定 `CF_STACK_AGE_KEY` / `CF_STACK_AGE_KEY_FILE` |
+| `DECRYPT_FAILED`       | 你的金鑰不是 recipient             | 請對方用你的 recipient 重新密封                                     |
+| `ENV_EXISTS`           | `.env` 已存在                      | 移走它，或明確使用 `--force`                                        |
+| `ENV_TRACKED`          | `.env` 已被 git 追蹤               | 先 `git rm --cached .env`，再密封                                   |
+| `NO_RECIPIENTS`        | `.env.recipients` 是空的           | 執行 `npx cf-stack env init`                                        |
+| `SECRET_NOT_DECLARED`  | 名稱不在 `resources.json`          | 執行 `npx cf-stack add secret NAME`                                 |
+| `PUBLIC_REPOSITORY`    | 公開儲存庫防護                     | 審查曝光風險，再傳入 `--allow-public`                               |
+| `NO_SEALED_ENV`        | 尚未密封就執行 `ci-key`            | 先執行 `npm run env:seal`                                           |
+| `ENVIRONMENT_MISSING`  | 沒有 GitHub production environment | 先執行 `cf-stack setup`                                             |
+| `ENV_CHECK_FAILED`     | 檢查發現錯誤                       | 依報告中的名稱修正                                                  |
+| `ENV_UPGRADE_REQUIRED` | 專案早於 0.3.0                     | 依目前範本更新產生的腳本                                            |
+| 部署無法解密           | `AGE_KEY` 缺少或不符               | 重新執行 `npx cf-stack env ci-key --yes`、重新密封、push            |
+| 密封環境與宣告不符     | 改名後沒有重新密封                 | 修正宣告、執行 `npm run env:seal`、push                             |
+| Worker 仍有舊 secret   | 移除只影響本機                     | 在 Cloudflare 儀表板刪除 Worker secret                              |
+| 本機看不到新值         | 啟動後才修改 `.env`                | 重新啟動 `npm run dev`                                              |
 
 若報告出現你不認得的名稱，請檢查 `.env.example` 與 `resources.json`。
 不要為了除錯而印出 `.env`。
 
 ## 指令對照
 
-| 工作 | 指令 |
-| --- | --- |
-| 準備 env 檔與身分 | `npx cf-stack env init` |
-| 明確建立身分 | `npx cf-stack env keygen` |
-| 宣告伺服器名稱 | `npx cf-stack add secret NAME` |
-| 設定值 | `npx cf-stack env set NAME` |
-| 從腳本設定值 | `printf '%s\n' "$VALUE" \| npx cf-stack env set NAME --stdin` |
-| 移除名稱與宣告 | `npx cf-stack env unset NAME` |
-| 加密 `.env` | `npm run env:seal` |
-| 還原 `.env` | `npm run env:unseal` |
-| 檢查名稱、不一致與洩漏 | `npm run env:check` |
-| 列出名稱與範圍 | `npx cf-stack env show` |
-| 加入 CI 身分 | `npx cf-stack env ci-key --yes` |
+| 工作                   | 指令                                                          |
+| ---------------------- | ------------------------------------------------------------- |
+| 準備 env 檔與身分      | `npx cf-stack env init`                                       |
+| 明確建立身分           | `npx cf-stack env keygen`                                     |
+| 宣告伺服器名稱         | `npx cf-stack add secret NAME`                                |
+| 設定值                 | `npx cf-stack env set NAME`                                   |
+| 從腳本設定值           | `printf '%s\n' "$VALUE" \| npx cf-stack env set NAME --stdin` |
+| 移除名稱與宣告         | `npx cf-stack env unset NAME`                                 |
+| 加密 `.env`            | `npm run env:seal`                                            |
+| 還原 `.env`            | `npm run env:unseal`                                          |
+| 檢查名稱、不一致與洩漏 | `npm run env:check`                                           |
+| 列出名稱與範圍         | `npx cf-stack env show`                                       |
+| 加入 CI 身分           | `npx cf-stack env ci-key --yes`                               |
 
 `cf-stack env seal` 也可使用；npm script 執行的是同一個操作。公開儲存庫中，
 每個會寫入密文的指令都必須明確傳入 `--allow-public`。

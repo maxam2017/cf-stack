@@ -4,7 +4,13 @@ import { mkdtemp, readFile, writeFile, readdir, rm, symlink } from "node:fs/prom
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { createProject, addResource, loadProject } from "../src/project.mjs";
-import { createManifest, validateManifest, withResource, bindingIssue, suggestBinding } from "../src/manifest.mjs";
+import {
+  createManifest,
+  validateManifest,
+  withResource,
+  bindingIssue,
+  suggestBinding,
+} from "../src/manifest.mjs";
 import { run } from "../src/process.mjs";
 import { destructiveChanges, authorizePlan } from "../templates/worker/scripts/safety.mjs";
 import { atomicJson, withLock } from "../src/files.mjs";
@@ -26,64 +32,109 @@ test("manifest validates names, uniqueness, reserved bindings and stable identit
   assert.throws(() => withResource(manifest, "kv", "CF_STACK_PRIVATE"), /reserved/);
   assert.throws(() => createManifest("../../bad"), /slug/);
   assert.throws(() => validateManifest({ ...manifest, crons: ["bad"] }), /cron/);
-  assert.throws(() => withResource(updated, "kv", "OTHER", updated.resources.CACHE.name), /duplicate/);
+  assert.throws(
+    () => withResource(updated, "kv", "OTHER", updated.resources.CACHE.name),
+    /duplicate/,
+  );
 });
 test("binding validation and defaults use one namespace across resource types", () => {
-  const resources = { DB: { type: "kv", name: "existing-cache" }, DB_2: { type: "r2", name: "existing-files" } };
+  const resources = {
+    DB: { type: "kv", name: "existing-cache" },
+    DB_2: { type: "r2", name: "existing-files" },
+  };
   assert.equal(suggestBinding("d1", resources), "DB_3");
   assert.match(bindingIssue("DB", { type: "d1", resources }), /KV.*DB_3/);
   assert.equal(bindingIssue("CACHE", { type: "kv", resources }), undefined);
   assert.match(bindingIssue("cache", { type: "kv" }), /uppercase/);
   assert.match(bindingIssue("CF_STACK_TEST", { type: "kv" }), /reserved/);
   assert.equal(bindingIssue("DB", { type: "kv", resources, allowExisting: true }), undefined);
-  assert.match(bindingIssue("DB", { type: "kv", resources, allowExisting: true, name: "different-name" }), /already exists/);
+  assert.match(
+    bindingIssue("DB", { type: "kv", resources, allowExisting: true, name: "different-name" }),
+    /already exists/,
+  );
 });
 test("new resource names use project, resource type and a stable six-character suffix", () => {
   const manifest = createManifest("my-worker");
-  for (const [type, binding] of [["kv", "CACHE"], ["d1", "DB"], ["r2", "FILES"]]) {
+  for (const [type, binding] of [
+    ["kv", "CACHE"],
+    ["d1", "DB"],
+    ["r2", "FILES"],
+  ]) {
     const added = withResource(manifest, type, binding);
     assert.match(added.resources[binding].name, new RegExp(`^my-worker-${type}-[a-f0-9]{6}$`));
-    assert.equal(withResource(manifest, type, binding).resources[binding].name, added.resources[binding].name);
+    assert.equal(
+      withResource(manifest, type, binding).resources[binding].name,
+      added.resources[binding].name,
+    );
   }
   const longBinding = "A".repeat(63);
-  assert.match(withResource(manifest, "r2", longBinding).resources[longBinding].name, /^my-worker-r2-[a-f0-9]{6}$/);
+  assert.match(
+    withResource(manifest, "r2", longBinding).resources[longBinding].name,
+    /^my-worker-r2-[a-f0-9]{6}$/,
+  );
 });
 test("resource name previews match apply, retries retain names, and legacy names stay untouched", async (t) => {
   const root = join(await fixture(t), "project");
   await createProject({ name: "my-worker", directory: root });
-  await addResource({ directory: root, type: "kv", binding: "OLD_CACHE", name: "my-worker-cache-12345678" });
+  await addResource({
+    directory: root,
+    type: "kv",
+    binding: "OLD_CACHE",
+    name: "my-worker-cache-12345678",
+  });
   const preview = await addResource({ directory: root, type: "d1", binding: "DB", dryRun: true });
   const actual = await addResource({ directory: root, type: "d1", binding: "DB" });
   assert.match(actual.resource.name, /^my-worker-d1-[a-f0-9]{6}$/);
   assert.equal(actual.resource.name, preview.resource.name);
-  assert.equal((await addResource({ directory: root, type: "d1", binding: "DB" })).resource.name, actual.resource.name);
+  assert.equal(
+    (await addResource({ directory: root, type: "d1", binding: "DB" })).resource.name,
+    actual.resource.name,
+  );
   const manifest = await loadProject(root);
   assert.equal(manifest.resources.OLD_CACHE.name, "my-worker-cache-12345678");
 });
 test("create dry-run is offline and writes nothing", async (t) => {
   const parent = await fixture(t);
-  const result = await createProject({ name: "my-worker", directory: join(parent, "new"), resources: ["d1:DB"], dryRun: true });
+  const result = await createProject({
+    name: "my-worker",
+    directory: join(parent, "new"),
+    resources: ["d1:DB"],
+    dryRun: true,
+  });
   assert.equal(result.remoteChanges, false);
   assert.deepEqual(await readdir(parent), []);
 });
 test("create emits an independent project and never overwrites existing targets", async (t) => {
   const parent = await fixture(t);
   const root = join(parent, "new");
-  await createProject({ name: "my-worker", directory: root, resources: ["d1:DB", "kv:CACHE", "r2:FILES"], crons: ["*/5 * * * *"] });
+  await createProject({
+    name: "my-worker",
+    directory: root,
+    resources: ["d1:DB", "kv:CACHE", "r2:FILES"],
+    crons: ["*/5 * * * *"],
+  });
   const manifest = await loadProject(root);
   assert.deepEqual(Object.keys(manifest.resources), ["DB", "CACHE", "FILES"]);
   assert.match(await readFile(join(root, "src/env.d.ts"), "utf8"), /DB: D1Database/);
   assert.match(await readFile(join(root, ".gitignore"), "utf8"), /\.cf-stack/);
   assert.match(await readFile(join(root, "scripts/manifest.mjs"), "utf8"), /validateManifest/);
   assert.ok((await readFile(join(root, "README.md"), "utf8")).includes(DOCS));
-  assert.doesNotMatch(await readFile(join(root, "scripts/deploy.mjs"), "utf8"), /__CF_STACK_DOCS__/);
+  assert.doesNotMatch(
+    await readFile(join(root, "scripts/deploy.mjs"), "utf8"),
+    /__CF_STACK_DOCS__/,
+  );
   assert.match(await readFile(join(root, "package.json"), "utf8"), /my-worker/);
   assert.doesNotMatch(await readFile(join(root, "package.json"), "utf8"), /"cf-stack":/);
   assert.deepEqual(await readdir(join(root, "migrations/DB")), [".gitkeep"]);
-  await assert.rejects(createProject({ name: "other-worker", directory: root }), { code: "PATH_EXISTS" });
+  await assert.rejects(createProject({ name: "other-worker", directory: root }), {
+    code: "PATH_EXISTS",
+  });
   assert.equal((await loadProject(root)).project.id, manifest.project.id);
   // The generated project's tests run without any generator dependency.
-  const result = await run(process.execPath, ["--test", "test/worker.test.mjs"], { cwd: root, env: { NODE_TEST_CONTEXT: undefined } });
+  const result = await run(process.execPath, ["--test", "test/worker.test.mjs"], {
+    cwd: root,
+    env: { NODE_TEST_CONTEXT: undefined },
+  });
   assert.match(result.stdout, /pass 2/);
 });
 test("add is local, idempotent, preserves user files, and creates D1 migration directory", async (t) => {
@@ -93,15 +144,24 @@ test("add is local, idempotent, preserves user files, and creates D1 migration d
   await writeFile(custom, "# user-owned Terraform\n");
   await addResource({ directory: root, type: "d1", binding: "DB", dryRun: true });
   assert.deepEqual((await loadProject(root)).resources, {});
-  assert.equal((await addResource({ directory: root, type: "d1", binding: "DB" })).unchanged, false);
+  assert.equal(
+    (await addResource({ directory: root, type: "d1", binding: "DB" })).unchanged,
+    false,
+  );
   assert.equal((await addResource({ directory: root, type: "d1", binding: "DB" })).unchanged, true);
   assert.equal(await readFile(custom, "utf8"), "# user-owned Terraform\n");
-  await assert.rejects(addResource({ directory: root, type: "kv", binding: "DB" }), /different settings/);
+  await assert.rejects(
+    addResource({ directory: root, type: "kv", binding: "DB" }),
+    /different settings/,
+  );
   assert.equal((await loadProject(root)).resources.DB.type, "d1");
 });
 test("add outside a project does not create metadata; symlinked manifests are refused", async (t) => {
   const root = await fixture(t);
-  await assert.rejects(addResource({ directory: root, type: "kv", binding: "CACHE" }), /No resources.json/);
+  await assert.rejects(
+    addResource({ directory: root, type: "kv", binding: "CACHE" }),
+    /No resources.json/,
+  );
   assert.deepEqual(await readdir(root), []);
   const target = join(root, "target.json");
   await writeFile(target, JSON.stringify(createManifest("my-worker")));
@@ -119,11 +179,15 @@ test("malformed Worker secret JSON is not echoed in deployment diagnostics", asy
   const root = join(await fixture(t), "project");
   await createProject({ name: "my-worker", directory: root });
   const result = await run(process.execPath, ["scripts/deploy.mjs"], {
-    cwd: root, allowFailure: true,
+    cwd: root,
+    allowFailure: true,
     env: {
-      CLOUDFLARE_ACCOUNT_ID: "a".repeat(32), CLOUDFLARE_API_TOKEN: "fake-token",
-      TF_STATE_BUCKET: "fake-state", AWS_ACCESS_KEY_ID: "fake-id",
-      AWS_SECRET_ACCESS_KEY: "fake-secret", GITHUB_REF: "refs/heads/main",
+      CLOUDFLARE_ACCOUNT_ID: "a".repeat(32),
+      CLOUDFLARE_API_TOKEN: "fake-token",
+      TF_STATE_BUCKET: "fake-state",
+      AWS_ACCESS_KEY_ID: "fake-id",
+      AWS_SECRET_ACCESS_KEY: "fake-secret",
+      GITHUB_REF: "refs/heads/main",
       CF_STACK_WORKER_SECRETS: '{"API_KEY": private-secret-sentinel',
     },
   });
@@ -133,26 +197,54 @@ test("malformed Worker secret JSON is not echoed in deployment diagnostics", asy
 });
 test("Terraform plan guard blocks deletion and both replacement orders", () => {
   for (const actions of [["delete"], ["delete", "create"], ["create", "delete"]]) {
-    const plan = { format_version: "1.2", resource_changes: [{ address: "cloudflare_d1_database.app[\"DB\"]", change: { actions } }] };
+    const plan = {
+      format_version: "1.2",
+      resource_changes: [{ address: 'cloudflare_d1_database.app["DB"]', change: { actions } }],
+    };
     assert.equal(destructiveChanges(plan).length, 1);
     assert.throws(() => authorizePlan(plan, createManifest("my-worker"), {}), /DESTRUCTIVE_CHANGE/);
-    assert.throws(() => authorizePlan(plan, createManifest("my-worker"), {
-      GITHUB_EVENT_NAME: "push", GITHUB_REF: "refs/heads/main",
-      CF_STACK_ALLOW_DESTRUCTIVE: "true", CF_STACK_CONFIRM_PROJECT: "my-worker",
-    }), /DESTRUCTIVE_CHANGE/);
-    assert.equal(authorizePlan(plan, createManifest("my-worker"), {
-      GITHUB_EVENT_NAME: "workflow_dispatch", GITHUB_REF: "refs/heads/main",
-      CF_STACK_ALLOW_DESTRUCTIVE: "true", CF_STACK_CONFIRM_PROJECT: "my-worker",
-    }).length, 1);
+    assert.throws(
+      () =>
+        authorizePlan(plan, createManifest("my-worker"), {
+          GITHUB_EVENT_NAME: "push",
+          GITHUB_REF: "refs/heads/main",
+          CF_STACK_ALLOW_DESTRUCTIVE: "true",
+          CF_STACK_CONFIRM_PROJECT: "my-worker",
+        }),
+      /DESTRUCTIVE_CHANGE/,
+    );
+    assert.equal(
+      authorizePlan(plan, createManifest("my-worker"), {
+        GITHUB_EVENT_NAME: "workflow_dispatch",
+        GITHUB_REF: "refs/heads/main",
+        CF_STACK_ALLOW_DESTRUCTIVE: "true",
+        CF_STACK_CONFIRM_PROJECT: "my-worker",
+      }).length,
+      1,
+    );
   }
-  assert.equal(authorizePlan({ format_version: "1.2", resource_changes: [] }, createManifest("my-worker"), {}).length, 0);
+  assert.equal(
+    authorizePlan({ format_version: "1.2", resource_changes: [] }, createManifest("my-worker"), {})
+      .length,
+    0,
+  );
   assert.throws(() => destructiveChanges({}), /Invalid/);
-  assert.throws(() => destructiveChanges({ format_version: "1.2", resource_changes: [{ address: "bad", change: {} }] }), /Invalid/);
+  assert.throws(
+    () =>
+      destructiveChanges({
+        format_version: "1.2",
+        resource_changes: [{ address: "bad", change: {} }],
+      }),
+    /Invalid/,
+  );
 });
 test("active local project lock prevents concurrent mutation", async (t) => {
   const root = await fixture(t);
   await withLock(root, "project", async () => {
-    await assert.rejects(withLock(root, "project", () => assert.fail("must not run")), { code: "OPERATION_LOCKED" });
+    await assert.rejects(
+      withLock(root, "project", () => assert.fail("must not run")),
+      { code: "OPERATION_LOCKED" },
+    );
   });
   assert.equal((await readdir(join(root, ".cf-stack"))).length, 0);
 });

@@ -1,3 +1,7 @@
+/**
+ * CLI presentation and command routing. Keep machine-readable results on stdout;
+ * prompts and progress belong on stderr so agents can parse JSON reliably.
+ */
 import { parseArgs } from "node:util";
 import { readFile, writeFile } from "node:fs/promises";
 import { resolve, join } from "node:path";
@@ -35,8 +39,10 @@ export const options = {
 };
 
 const commands = {
-  create: "Create a Worker, Hono backend, React frontend or fullstack project. Interactive mode offers setup afterwards.",
-  setup: "Provision Cloudflare/GitHub setup. Requires --yes; --deploy additionally permits initial commit/push.",
+  create:
+    "Create a Worker, Hono backend, React frontend or fullstack project. Interactive mode offers setup afterwards.",
+  setup:
+    "Provision Cloudflare/GitHub setup. Requires --yes; --deploy additionally permits initial commit/push.",
   add: "Add kv, d1, r2, cron, or secret to local files only.",
   env: "Manage .env, age encryption, environment checks and the CI key. Never prints values.",
   status: "Read local setup progress without accessing cloud accounts.",
@@ -84,27 +90,53 @@ export async function main(args, io = {}) {
   try {
     parsed = parseArgs({ args, options, allowPositionals: true, strict: true });
   } catch {
-    throw new StackError("INVALID_ARGUMENTS", "Unknown option or invalid option value. Run cf-stack --help.", { exitCode: 2, guide: "cli" });
+    throw new StackError(
+      "INVALID_ARGUMENTS",
+      "Unknown option or invalid option value. Run cf-stack --help.",
+      { exitCode: 2, guide: "cli" },
+    );
   }
   const { values, positionals } = parsed;
   const command = positionals[0] ?? "create";
   const emit = (data, nextActions = []) => {
     const result = { schemaVersion: 1, ok: true, command, data, nextActions };
-    if (io.onResult) { io.onResult(result); return; }
-    process.stdout.write(values.json ? `${JSON.stringify(result)}\n` : `${JSON.stringify(data, null, 2)}\n${nextActions.length ? "\nNext:\n" + nextActions.map((action) => `  ${action}`).join("\n") + "\n" : ""}`);
+    if (io.onResult) {
+      io.onResult(result);
+      return;
+    }
+    process.stdout.write(
+      values.json
+        ? `${JSON.stringify(result)}\n`
+        : `${JSON.stringify(data, null, 2)}\n${nextActions.length ? "\nNext:\n" + nextActions.map((action) => `  ${action}`).join("\n") + "\n" : ""}`,
+    );
   };
   if (values.version) {
-    if (values.json) emit({ version: VERSION }); else process.stdout.write(`${VERSION}\n`);
+    if (values.json) emit({ version: VERSION });
+    else process.stdout.write(`${VERSION}\n`);
     return;
   }
   if (values.help) {
-    if (values.json) emit({ commands, options, templates: TEMPLATES, documentation: `${DOCS}/cli.html` });
+    if (values.json)
+      emit({ commands, options, templates: TEMPLATES, documentation: `${DOCS}/cli.html` });
     else process.stdout.write(help);
     return;
   }
-  requireValue(Object.hasOwn(commands, command), `Unknown command: ${command}. Run cf-stack --help.`);
+  requireValue(
+    Object.hasOwn(commands, command),
+    `Unknown command: ${command}. Run cf-stack --help.`,
+  );
   const allowed = {
-    create: ["visibility", "template", "resource", "schedule", "install", "setup", "deploy", "account", "repo"],
+    create: [
+      "visibility",
+      "template",
+      "resource",
+      "schedule",
+      "install",
+      "setup",
+      "deploy",
+      "account",
+      "repo",
+    ],
     setup: ["account", "repo", "deploy"],
     add: ["binding", "name", "schedule"],
     env: ["recipient", "stdin", "force", "allow-public", "built", "repo"],
@@ -112,19 +144,30 @@ export async function main(args, io = {}) {
     doctor: [],
   };
   const common = ["help", "version", "json", "non-interactive", "dry-run", "yes", "directory"];
-  for (const key of Object.keys(values)) requireValue(common.includes(key) || allowed[command].includes(key), `--${key} is not supported by ${command}`);
-  const interactive = Boolean((io.isTTY ?? (process.stdin.isTTY && process.stdout.isTTY)) && !values["non-interactive"] && !values.json);
+  for (const key of Object.keys(values))
+    requireValue(
+      common.includes(key) || allowed[command].includes(key),
+      `--${key} is not supported by ${command}`,
+    );
+  const interactive = Boolean(
+    (io.isTTY ?? (process.stdin.isTTY && process.stdout.isTTY)) &&
+    !values["non-interactive"] &&
+    !values.json,
+  );
   let prompts;
-  if (interactive) prompts = io.prompts ?? await import("@clack/prompts");
+  if (interactive) prompts = io.prompts ?? (await import("@clack/prompts"));
   const ask = async (kind, config) => {
     const value = await prompts[kind](config);
-    if (prompts.isCancel(value)) throw new StackError("CANCELLED", "Operation cancelled.", { exitCode: 2 });
+    if (prompts.isCancel(value))
+      throw new StackError("CANCELLED", "Operation cancelled.", { exitCode: 2 });
     return value;
   };
   const readStdin = async () => {
     const chunks = [];
     for await (const chunk of process.stdin) chunks.push(chunk);
-    return Buffer.concat(chunks).toString("utf8").replace(/\r?\n$/, "");
+    return Buffer.concat(chunks)
+      .toString("utf8")
+      .replace(/\r?\n$/, "");
   };
   const dryRun = Boolean(values["dry-run"]);
   const directory = resolve(values.directory ?? process.cwd());
@@ -133,86 +176,178 @@ export async function main(args, io = {}) {
     await loadProject(directory);
     const journal = await readJson(join(directory, ".cf-stack/setup.json"));
     const lock = await readJson(join(directory, ".cf-stack/project.lock"));
-    emit({
-      directory, initialized: Boolean(journal),
-      completedSteps: Object.keys(journal?.steps ?? {}),
-      targets: journal ? { account: journal.account, repo: journal.repo, bucket: journal.bucket } : null,
-      deployment: journal?.deployment ?? null,
-      productionLease: journal?.productionLease ?? null,
-      running: Boolean(lock),
-    }, journal ? ["cf-stack setup --dry-run --json"] : ["cf-stack setup --account <id> --repo <owner/name> --dry-run --json"]);
+    emit(
+      {
+        directory,
+        initialized: Boolean(journal),
+        completedSteps: Object.keys(journal?.steps ?? {}),
+        targets: journal
+          ? { account: journal.account, repo: journal.repo, bucket: journal.bucket }
+          : null,
+        deployment: journal?.deployment ?? null,
+        productionLease: journal?.productionLease ?? null,
+        running: Boolean(lock),
+      },
+      journal
+        ? ["cf-stack setup --dry-run --json"]
+        : ["cf-stack setup --account <id> --repo <owner/name> --dry-run --json"],
+    );
     return;
   }
   if (command === "doctor") {
     requireValue(positionals.length === 1, "doctor takes no positional arguments");
     const tools = {};
     for (const [name, binary, flags] of [
-      ["git", "git", ["--version"]], ["gh", "gh", ["--version"]],
+      ["git", "git", ["--version"]],
+      ["gh", "gh", ["--version"]],
       ["terraform", "terraform", ["version", "-json"]],
       ["cf", join(directory, "node_modules/.bin/cf"), ["--version"]],
     ]) {
       try {
         const result = await run(binary, flags, { cwd: directory, allowFailure: true });
-        tools[name] = { available: result.code === 0, version: result.code === 0 ? result.stdout.trim().split("\n")[0] : undefined };
-      } catch { tools[name] = { available: false }; }
+        tools[name] = {
+          available: result.code === 0,
+          version: result.code === 0 ? result.stdout.trim().split("\n")[0] : undefined,
+        };
+      } catch {
+        tools[name] = { available: false };
+      }
     }
     emit({ tools, authenticated: "not-checked", remoteChanges: false });
     return;
   }
   if (command === "env") {
     const sub = positionals[1];
-    const arity = { init: 2, keygen: 2, seal: 2, unseal: 2, check: 2, show: 2, set: 3, unset: 3, "ci-key": 2 };
-    requireValue(Object.hasOwn(arity, sub ?? ""), "Usage: cf-stack env init|keygen|seal|unseal|check|show|set|unset|ci-key");
-    requireValue(positionals.length === arity[sub], `cf-stack env ${sub} accepts ${arity[sub] - 2} positional argument(s)`);
+    const arity = {
+      init: 2,
+      keygen: 2,
+      seal: 2,
+      unseal: 2,
+      check: 2,
+      show: 2,
+      set: 3,
+      unset: 3,
+      "ci-key": 2,
+    };
+    requireValue(
+      Object.hasOwn(arity, sub ?? ""),
+      "Usage: cf-stack env init|keygen|seal|unseal|check|show|set|unset|ci-key",
+    );
+    requireValue(
+      positionals.length === arity[sub],
+      `cf-stack env ${sub} accepts ${arity[sub] - 2} positional argument(s)`,
+    );
     const commandsModule = await import("./env-commands.mjs");
     let data;
     let nextActions = [];
     if (sub === "init") {
-      data = await commandsModule.initEnv({ directory, recipients: values.recipient ?? [], allowPublic: Boolean(values["allow-public"]), dryRun });
-      nextActions = ["Add values to .env; never commit it", "npm run env:seal", "git add .env.age .env.recipients .env.example resources.json"];
+      data = await commandsModule.initEnv({
+        directory,
+        recipients: values.recipient ?? [],
+        allowPublic: Boolean(values["allow-public"]),
+        dryRun,
+      });
+      nextActions = [
+        "Add values to .env; never commit it",
+        "npm run env:seal",
+        "git add .env.age .env.recipients .env.example resources.json",
+      ];
     } else if (sub === "keygen") {
       data = await commandsModule.keygen({ directory, dryRun });
-      nextActions = data.dryRun ? [] : ["Add the recipient to .env.recipients or run cf-stack env init", "Back up the identity file in your password manager"];
+      nextActions = data.dryRun
+        ? []
+        : [
+            "Add the recipient to .env.recipients or run cf-stack env init",
+            "Back up the identity file in your password manager",
+          ];
     } else if (sub === "seal") {
-      data = await commandsModule.sealProject({ directory, dryRun, allowPublic: Boolean(values["allow-public"]) });
-      nextActions = ["git add .env.age .env.age.meta.json", "Commit the sealed environment; never commit .env"];
+      data = await commandsModule.sealProject({
+        directory,
+        dryRun,
+        allowPublic: Boolean(values["allow-public"]),
+      });
+      nextActions = [
+        "git add .env.age .env.age.meta.json",
+        "Commit the sealed environment; never commit .env",
+      ];
     } else if (sub === "unseal") {
-      data = await commandsModule.unsealProject({ directory, force: Boolean(values.force), dryRun });
+      data = await commandsModule.unsealProject({
+        directory,
+        force: Boolean(values.force),
+        dryRun,
+      });
       nextActions = data.dryRun ? [] : ["npm run dev", "npm run env:check"];
     } else if (sub === "check") {
       data = await commandsModule.checkProject({ directory, built: Boolean(values.built) });
-      if (!data.ok) throw new StackError("ENV_CHECK_FAILED", "Environment check found errors. Values are not included in this report.", { exitCode: 1, details: data, guide: "environment" });
-      nextActions = data.warnings.length ? ["Resolve the warnings, then rerun npm run env:check"] : [];
+      if (!data.ok)
+        throw new StackError(
+          "ENV_CHECK_FAILED",
+          "Environment check found errors. Values are not included in this report.",
+          { exitCode: 1, details: data, guide: "environment" },
+        );
+      nextActions = data.warnings.length
+        ? ["Resolve the warnings, then rerun npm run env:check"]
+        : [];
     } else if (sub === "show") {
       data = await commandsModule.showProject({ directory });
     } else if (sub === "set") {
       const name = positionals[2];
       let value;
       if (values.stdin) value = await readStdin();
-      else if (interactive) value = await ask("password", { message: `Value for ${name} (input hidden):` });
-      else throw new StackError("MISSING_VALUE", "Provide the value on stdin with --stdin; values are never accepted as flags.", { exitCode: 2, guide: "environment" });
+      else if (interactive)
+        value = await ask("password", { message: `Value for ${name} (input hidden):` });
+      else
+        throw new StackError(
+          "MISSING_VALUE",
+          "Provide the value on stdin with --stdin; values are never accepted as flags.",
+          { exitCode: 2, guide: "environment" },
+        );
       data = await commandsModule.setValue({ directory, name, value, dryRun });
       nextActions = ["npm run env:seal", "Commit .env.age, never .env"];
     } else if (sub === "unset") {
       data = await commandsModule.unsetValue({ directory, name: positionals[2], dryRun });
-      nextActions = ["npm run env:seal", "If a server secret was removed, update code that reads it"];
+      nextActions = [
+        "npm run env:seal",
+        "If a server secret was removed, update code that reads it",
+      ];
     } else {
       let yes = values.yes;
       if (!dryRun && !yes && interactive) {
-        yes = await ask("confirm", { message: "Store this project's CI age key as the production AGE_KEY secret?", initialValue: false });
+        yes = await ask("confirm", {
+          message: "Store this project's CI age key as the production AGE_KEY secret?",
+          initialValue: false,
+        });
       }
-      data = await commandsModule.ciKey({ directory, repo: values.repo, yes: Boolean(yes), allowPublic: Boolean(values["allow-public"]), dryRun });
-      nextActions = ["Run npm run env:seal so the CI recipient can decrypt", "Commit .env.age and .env.recipients"];
+      data = await commandsModule.ciKey({
+        directory,
+        repo: values.repo,
+        yes: Boolean(yes),
+        allowPublic: Boolean(values["allow-public"]),
+        dryRun,
+      });
+      nextActions = [
+        "Run npm run env:seal so the CI recipient can decrypt",
+        "Commit .env.age and .env.recipients",
+      ];
     }
     emit(data, nextActions);
     return;
   }
   if (command === "add") {
-    requireValue(positionals.length === 2 || (positionals[1] === "secret" && positionals.length === 3), "Usage: cf-stack add kv|d1|r2|cron|secret");
+    requireValue(
+      positionals.length === 2 || (positionals[1] === "secret" && positionals.length === 3),
+      "Usage: cf-stack add kv|d1|r2|cron|secret",
+    );
     const type = positionals[1];
-    requireValue(["kv", "d1", "r2", "cron", "secret"].includes(type), "Resource type must be kv, d1, r2, cron, or secret");
+    requireValue(
+      ["kv", "d1", "r2", "cron", "secret"].includes(type),
+      "Resource type must be kv, d1, r2, cron, or secret",
+    );
     if (type === "secret") {
-      requireValue(!values.binding && !values.name && !values.schedule, "add secret does not accept --binding, --name, or --schedule");
+      requireValue(
+        !values.binding && !values.name && !values.schedule,
+        "add secret does not accept --binding, --name, or --schedule",
+      );
       const data = await addSecret({ directory, name: positionals[2], dryRun });
       if (!dryRun) {
         const example = join(directory, ".env.example");
@@ -223,7 +358,11 @@ export async function main(args, io = {}) {
           if (updated !== current) await writeFile(example, updated);
         }
       }
-      emit(data, [`cf-stack env set ${positionals[2]}`, "npm run env:seal", `Read it as c.env.${positionals[2]}`]);
+      emit(data, [
+        `cf-stack env set ${positionals[2]}`,
+        "npm run env:seal",
+        `Read it as c.env.${positionals[2]}`,
+      ]);
       return;
     }
     let binding = values.binding;
@@ -236,15 +375,30 @@ export async function main(args, io = {}) {
         binding = await ask("text", {
           message: `Worker binding in your code (e.g. env.${suggestion})?`,
           initialValue: suggestion,
-          validate: (value) => bindingIssue(value, { type, resources, template: project.template, allowExisting: true, name: values.name }),
+          validate: (value) =>
+            bindingIssue(value, {
+              type,
+              resources,
+              template: project.template,
+              allowExisting: true,
+              name: values.name,
+            }),
         });
-      }
-      else if (type === "cron") schedule ??= await ask("text", { message: "Cron schedule?", placeholder: "*/5 * * * *" });
+      } else if (type === "cron")
+        schedule ??= await ask("text", { message: "Cron schedule?", placeholder: "*/5 * * * *" });
     }
     if (type !== "cron") requireValue(!values.schedule, "--schedule is only valid for add cron");
-    if (type === "cron") requireValue(!values.binding && !values.name, "add cron does not accept --binding or --name");
-    emit(await addResource({ directory, type, binding, name: values.name, cron: schedule, dryRun }),
-      ["Review git diff", "npm run check", "If service permissions changed: cf-stack setup --dry-run", "Commit and push main when authorized"]);
+    if (type === "cron")
+      requireValue(!values.binding && !values.name, "add cron does not accept --binding or --name");
+    emit(
+      await addResource({ directory, type, binding, name: values.name, cron: schedule, dryRun }),
+      [
+        "Review git diff",
+        "npm run check",
+        "If service permissions changed: cf-stack setup --dry-run",
+        "Commit and push main when authorized",
+      ],
+    );
     return;
   }
   let projectDirectory = directory;
@@ -255,28 +409,54 @@ export async function main(args, io = {}) {
     let name = positionals[1];
     let visibility = values.visibility;
     let template = values.template;
-    requireValue(template === undefined || TEMPLATES.includes(template), `--template must be ${TEMPLATES.join(", ")}`);
+    requireValue(
+      template === undefined || TEMPLATES.includes(template),
+      `--template must be ${TEMPLATES.join(", ")}`,
+    );
     let resources = values.resource;
     let crons = values.schedule ?? [];
     if (interactive) {
       name ??= await ask("text", { message: "Project name?", placeholder: "my-service" });
       template ??= await ask("select", {
-        message: "Project template?", initialValue: "worker",
-        options: TEMPLATES.map((id) => ({ value: id, label: templateCatalog[id].label, hint: templateCatalog[id].stack })),
+        message: "Project template?",
+        initialValue: "worker",
+        options: TEMPLATES.map((id) => ({
+          value: id,
+          label: templateCatalog[id].label,
+          hint: templateCatalog[id].stack,
+        })),
       });
-      visibility ??= await ask("select", { message: "GitHub repository visibility?", initialValue: "private", options: [
-        { value: "private", label: "Private", hint: "repository and environment secrets stay private" },
-        { value: "public", label: "Public", hint: "repository contents are public" },
-      ] });
+      visibility ??= await ask("select", {
+        message: "GitHub repository visibility?",
+        initialValue: "private",
+        options: [
+          {
+            value: "private",
+            label: "Private",
+            hint: "repository and environment secrets stay private",
+          },
+          { value: "public", label: "Public", hint: "repository contents are public" },
+        ],
+      });
       if (!resources) {
-        const selected = await ask("multiselect", { message: "Which resources do you need?", required: false, options: [
-          { value: "kv", label: "KV" }, { value: "d1", label: "D1" }, { value: "r2", label: "R2 (application data)" },
-          { value: "cron", label: "Cron" },
-        ] });
+        const selected = await ask("multiselect", {
+          message: "Which resources do you need?",
+          required: false,
+          options: [
+            { value: "kv", label: "KV" },
+            { value: "d1", label: "D1" },
+            { value: "r2", label: "R2 (application data)" },
+            { value: "cron", label: "Cron" },
+          ],
+        });
         resources = [];
         const chosen = {};
         for (const type of selected) {
-          if (type === "cron") crons = [...crons, await ask("text", { message: "Cron schedule?", placeholder: "*/5 * * * *" })];
+          if (type === "cron")
+            crons = [
+              ...crons,
+              await ask("text", { message: "Cron schedule?", placeholder: "*/5 * * * *" }),
+            ];
           else {
             const suggestion = suggestBinding(type, chosen);
             const binding = await ask("text", {
@@ -293,30 +473,71 @@ export async function main(args, io = {}) {
     requireValue(name, "Specify a project name or run create in an interactive terminal.");
     visibility ??= "private";
     if (values.setup && !interactive) {
-      requireValue(values.account && values.repo, "--setup requires --account and --repo in non-interactive mode");
+      requireValue(
+        values.account && values.repo,
+        "--setup requires --account and --repo in non-interactive mode",
+      );
       requireValue(dryRun || values.yes, "--setup requires --yes after remote scope approval");
     }
-    created = await createProject({ name, directory: values.directory, visibility, template, resources: resources ?? [], crons, dryRun });
+    created = await createProject({
+      name,
+      directory: values.directory,
+      visibility,
+      template,
+      resources: resources ?? [],
+      crons,
+      dryRun,
+    });
     projectDirectory = created.directory;
     if (dryRun) {
-      emit({
-        ...created,
-        ...(values.setup ? { subsequentSetup: { account: values.account, repo: values.repo, deploy: Boolean(values.deploy), approvalRequired: true } } : {}),
-        installRequested: Boolean(values.install),
-      }, ["Run without --dry-run to create local files"]);
+      emit(
+        {
+          ...created,
+          ...(values.setup
+            ? {
+                subsequentSetup: {
+                  account: values.account,
+                  repo: values.repo,
+                  deploy: Boolean(values.deploy),
+                  approvalRequired: true,
+                },
+              }
+            : {}),
+          installRequested: Boolean(values.install),
+        },
+        ["Run without --dry-run to create local files"],
+      );
       return;
     }
-    if (values.install || (interactive && await ask("confirm", { message: "Install project dependencies?", initialValue: true }))) {
+    if (
+      values.install ||
+      (interactive &&
+        (await ask("confirm", { message: "Install project dependencies?", initialValue: true })))
+    ) {
       process.stderr.write("Installing project dependencies…\n");
       await run("npm", ["install"], { cwd: projectDirectory, timeout: 300_000 });
     }
-    const continueSetup = values.setup || (interactive && await ask("confirm", { message: "Set up Cloudflare/GitHub and perform the first deployment now?", initialValue: false }));
+    const continueSetup =
+      values.setup ||
+      (interactive &&
+        (await ask("confirm", {
+          message: "Set up Cloudflare/GitHub and perform the first deployment now?",
+          initialValue: false,
+        })));
     if (!continueSetup) {
-      emit(created, [`cd ${JSON.stringify(projectDirectory)}`, "npm install", "npm run dev", "cf-stack setup"]);
+      emit(created, [
+        `cd ${JSON.stringify(projectDirectory)}`,
+        "npm install",
+        "npm run dev",
+        "cf-stack setup",
+      ]);
       return;
     }
   }
-  requireValue(command !== "setup" || positionals.length === 1, "setup takes no positional arguments");
+  requireValue(
+    command !== "setup" || positionals.length === 1,
+    "setup takes no positional arguments",
+  );
   const saved = await readJson(join(projectDirectory, ".cf-stack/setup.json"));
   let account = values.account ?? saved?.account;
   let repo = values.repo ?? saved?.repo;
@@ -324,17 +545,35 @@ export async function main(args, io = {}) {
   if (interactive) {
     account ??= await ask("text", { message: "Cloudflare account ID?" });
     repo ??= await ask("text", { message: "Personal GitHub owner/repository?" });
-    if (command === "setup" && values.deploy === undefined) deploy = await ask("confirm", { message: "Also create/push the initial commit and wait for deployment?", initialValue: false });
+    if (command === "setup" && values.deploy === undefined)
+      deploy = await ask("confirm", {
+        message: "Also create/push the initial commit and wait for deployment?",
+        initialValue: false,
+      });
   }
   const { setupProject, setupPlan } = await import("./setup.mjs");
   const plan = await setupPlan({ directory: projectDirectory, account, repo, deploy });
   let yes = values.yes;
   if (!dryRun && !yes && interactive) {
     process.stderr.write(`${JSON.stringify(plan, null, 2)}\n`);
-    yes = await ask("confirm", { message: "Approve these remote operations and potential usage charges?", initialValue: false });
+    yes = await ask("confirm", {
+      message: "Approve these remote operations and potential usage charges?",
+      initialValue: false,
+    });
   }
-  const data = await setupProject({ directory: projectDirectory, account, repo, deploy, dryRun, yes }, {
-    progress: (step) => process.stderr.write(`setup: ${step}\n`),
-  });
-  emit(created ? { created, setup: data } : data, deploy ? [] : ["Review/commit your project, then push main to deploy", "Or explicitly authorize: cf-stack setup --deploy --yes"]);
+  const data = await setupProject(
+    { directory: projectDirectory, account, repo, deploy, dryRun, yes },
+    {
+      progress: (step) => process.stderr.write(`setup: ${step}\n`),
+    },
+  );
+  emit(
+    created ? { created, setup: data } : data,
+    deploy
+      ? []
+      : [
+          "Review/commit your project, then push main to deploy",
+          "Or explicitly authorize: cf-stack setup --deploy --yes",
+        ],
+  );
 }
