@@ -22,6 +22,8 @@ npx cf-stack create my-app --template fullstack
 
 使用一個 `npm run dev` 啟動本機 Worker 與網頁範本的 React HMR。
 伺服器程式碼會自動重新載入。網頁範本不包含 SSR。
+Frontend 與 fullstack 在 `src/client/style.css` 提供亮暗色主題，
+並自行託管 Inter 與 JetBrains Mono 字型。
 詳見[範本文件](https://maxam2017.github.io/cf-stack/zh-TW/templates.html)。
 
 ## 建立專案

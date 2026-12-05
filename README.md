@@ -22,6 +22,8 @@ npx cf-stack create my-app --template fullstack
 
 One `npm run dev` starts the local Worker and, for web templates, React HMR.
 Server changes reload automatically. Web templates do not include SSR.
+Frontend and fullstack ship a light/dark theme with self-hosted Inter and
+JetBrains Mono fonts in `src/client/style.css`.
 See [template documentation](https://maxam2017.github.io/cf-stack/templates.html).
 
 ```sh

@@ -60,12 +60,17 @@ export async function loadProject(root) {
   try { return validateManifest(manifest); } catch (error) { throw new StackError("INVALID_MANIFEST", error.message, { exitCode: 2 }); }
 }
 
+const binaryAssets = /\.(?:woff2?|png|jpe?g|gif|ico|webp|avif)$/i;
+
 async function collectTemplates(source, prefix, files) {
   for (const entry of await readdir(source, { withFileTypes: true })) {
     const filename = entry.name === "gitignore.template" ? ".gitignore" : entry.name.replace(/\.template$/, "");
     const relative = join(prefix, filename);
     if (entry.isDirectory()) await collectTemplates(join(source, entry.name), relative, files);
-    else files.set(relative, await readFile(join(source, entry.name), "utf8"));
+    else {
+      const content = await readFile(join(source, entry.name));
+      files.set(relative, binaryAssets.test(entry.name) ? content : content.toString("utf8"));
+    }
   }
 }
 
@@ -77,11 +82,13 @@ async function copyTemplates(target, name, template) {
   if (spec.dependencies) pkg.dependencies = { ...pkg.dependencies, ...spec.dependencies };
   if (spec.devDependencies) pkg.devDependencies = { ...pkg.devDependencies, ...spec.devDependencies };
   files.set("package.json", JSON.stringify(pkg, null, 2) + "\n");
-  for (const [relative, text] of files) {
+  for (const [relative, value] of files) {
     const output = join(target, relative);
     await mkdir(dirname(output), { recursive: true });
-    const content = text.replaceAll("__PROJECT_NAME__", name).replaceAll("__CF_STACK_DOCS__", DOCS)
-      .replaceAll("__TEMPLATE_ID__", template).replaceAll("__TEMPLATE_STACK__", spec.stack);
+    const content = typeof value === "string"
+      ? value.replaceAll("__PROJECT_NAME__", name).replaceAll("__CF_STACK_DOCS__", DOCS)
+        .replaceAll("__TEMPLATE_ID__", template).replaceAll("__TEMPLATE_STACK__", spec.stack)
+      : value;
     await writeFile(output, content, { flag: "wx" });
   }
 }

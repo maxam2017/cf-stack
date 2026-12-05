@@ -4,6 +4,11 @@ React and Vite build a client-rendered SPA served by Workers Static Assets.
 `src/client/main.tsx` mounts `src/client/App.tsx`. No SSR or file-based router is
 included; add client-side routing if needed.
 
+`src/client/main.tsx` imports `src/client/style.css`, so Vite processes plain
+CSS and fingerprints the self-hosted Inter and JetBrains Mono font files. The
+sample theme follows the documentation palette with light and dark color
+schemes. No Tailwind, CSS-in-JS or component library is configured.
+
 ```sh
 npm run dev
 ```

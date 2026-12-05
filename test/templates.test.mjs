@@ -39,6 +39,16 @@ for (const template of ["worker", "backend", "frontend", "fullstack"]) {
       assert.match(config, /@vitejs\/plugin-react/);
       await access(join(root, "index.html"));
       await access(join(root, "src/client/App.tsx"));
+      const style = await readFile(join(root, "src/client/style.css"), "utf8");
+      assert.match(style, /@font-face/);
+      assert.match(style, /prefers-color-scheme: dark/);
+      for (const font of ["inter-latin-wght-normal.woff2", "jetbrains-mono-latin-wght-normal.woff2"]) {
+        const bytes = await readFile(join(root, "src/client/fonts", font));
+        assert.equal(bytes.subarray(0, 4).toString("latin1"), "wOF2");
+        assert.ok(bytes.length > 1000);
+      }
+      await access(join(root, "src/client/fonts/Inter-LICENSE.txt"));
+      await access(join(root, "src/client/fonts/JetBrainsMono-LICENSE.txt"));
       assert.match(await readFile(join(root, "src/env.d.ts"), "utf8"), /ASSETS: Fetcher/);
     } else {
       assert.doesNotMatch(config, /plugin-react/);

@@ -17,6 +17,10 @@ and locally emulated KV/D1/R2. Worker memory may reset on reload.
 - `src/index.ts`: Worker export, SPA fallback and scheduled handler.
 - `index.html`: Vite's client entry.
 
+Client styling is shared with the frontend template: `main.tsx` imports
+`src/client/style.css`, and Vite bundles the self-hosted Inter and JetBrains
+Mono fonts with light and dark color schemes. No CSS framework is included.
+
 `cloudflare.config.ts` sends `/health`, `/api` and `/api/*` to the Worker first.
 Do not remove these rules: the SPA must not shadow health checks or API 404s.
 `ASSETS` is reserved for the static asset binding.

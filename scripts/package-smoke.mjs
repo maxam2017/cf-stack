@@ -36,7 +36,12 @@ async function verifyTemplate(bin, template) {
   assert.match(await readFile(join(project, ".github/workflows/deploy.yml"), "utf8"), /queue: max/);
   assert.doesNotMatch(await readFile(join(project, "README.md"), "utf8"), /__PROJECT_NAME__|__CF_STACK_DOCS__/);
   await access(join(project, "TEMPLATE.md"));
-  if (["frontend", "fullstack"].includes(template)) await access(join(project, "src/client/App.tsx"));
+  if (["frontend", "fullstack"].includes(template)) {
+    await access(join(project, "src/client/App.tsx"));
+    await access(join(project, "src/client/style.css"));
+    await access(join(project, "src/client/fonts/inter-latin-wght-normal.woff2"));
+    await access(join(project, "src/client/fonts/jetbrains-mono-latin-wght-normal.woff2"));
+  }
   if (["backend", "fullstack"].includes(template)) await access(join(project, "src/app.ts"));
   run("npm", ["install", "--no-audit", "--no-fund"], project);
   run("npm", ["run", "check"], project);

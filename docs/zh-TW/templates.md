@@ -56,6 +56,13 @@ React 與 Hono 共用一個 Worker 與同一個 origin。
 不包含 Server Components、Server Actions、檔案式路由、框架層級快取或登入系統。
 可依需求加入前端路由與資料驗證。
 
+## 樣式
+
+Frontend 與 fullstack 的 `main.tsx` 會匯入 `src/client/style.css`。
+Vite 會處理純 CSS，並為自行託管的 Inter、JetBrains Mono 字型產生雜湊檔名。
+範例主題沿用文件網站的配色，支援亮色與暗色模式。
+未預設 Tailwind、CSS-in-JS 或元件庫，可依專案需求自行加入。
+
 ## 本機開發
 
 ```sh
