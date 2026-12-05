@@ -1,0 +1,9 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color-scheme: light dark;
+  line-height: 1.6;
+}
+body { margin: 0; }
+main { max-width: 48rem; margin: 4rem auto; padding: 0 1.5rem; }
+button { font: inherit; padding: .5rem 1rem; cursor: pointer; }
+code { font-family: ui-monospace, monospace; }

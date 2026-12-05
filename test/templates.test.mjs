@@ -1,0 +1,109 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, readFile, writeFile, readdir, rm, access } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { createProject, addResource, loadProject } from "../src/project.mjs";
+import { createManifest, validateManifest } from "../src/manifest.mjs";
+import { run } from "../src/process.mjs";
+
+async function fixture(t) {
+  const parent = await mkdtemp(join(process.env.TMPDIR ?? tmpdir(), "cf-stack-templates-"));
+  t.after(() => rm(parent, { recursive: true, force: true }));
+  return parent;
+}
+
+for (const template of ["worker", "backend", "frontend", "fullstack"]) {
+  test(`${template} generates an independent project with shared deployment contracts`, async (t) => {
+    const root = join(await fixture(t), "project");
+    const result = await createProject({ name: "test-project", directory: root, template });
+    assert.equal(result.template, template);
+    const manifest = await loadProject(root);
+    assert.equal(manifest.project.template, template);
+    const pkg = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
+    assert.equal(pkg.private, true);
+    assert.equal(pkg.scripts.dev, "node scripts/types.mjs && cf dev");
+    assert.equal(pkg.scripts.deploy, "node scripts/deploy.mjs");
+    assert.equal(pkg.dependencies?.hono !== undefined, ["backend", "fullstack"].includes(template));
+    assert.equal(pkg.dependencies?.react !== undefined, ["frontend", "fullstack"].includes(template));
+    assert.equal(pkg.dependencies?.["cf-stack"], undefined);
+    for (const path of ["TEMPLATE.md", ".github/workflows/deploy.yml", ".github/workflows/setup-guard.yml",
+      "scripts/manifest.mjs", "scripts/deploy.mjs", "scripts/types.mjs", "terraform/main.tf"]) {
+      await access(join(root, path));
+    }
+    assert.match(await readFile(join(root, "scripts/deploy.mjs"), "utf8"), /--no-provision/);
+    assert.match(await readFile(join(root, ".github/workflows/deploy.yml"), "utf8"), /queue: max/);
+    assert.doesNotMatch(await readFile(join(root, "README.md"), "utf8"), /__TEMPLATE_/);
+    const config = await readFile(join(root, "vite.config.ts"), "utf8");
+    if (["frontend", "fullstack"].includes(template)) {
+      assert.match(config, /@vitejs\/plugin-react/);
+      await access(join(root, "index.html"));
+      await access(join(root, "src/client/App.tsx"));
+      assert.match(await readFile(join(root, "src/env.d.ts"), "utf8"), /ASSETS: Fetcher/);
+    } else {
+      assert.doesNotMatch(config, /plugin-react/);
+    }
+    await addResource({ directory: root, type: "d1", binding: "DB" });
+    assert.equal((await loadProject(root)).project.template, template);
+    assert.match(await readFile(join(root, "src/env.d.ts"), "utf8"), /DB: D1Database/);
+    const userFile = join(root, "src/index.ts");
+    await writeFile(userFile, "// user-owned server\n");
+    await addResource({ directory: root, type: "kv", binding: "CACHE" });
+    assert.equal(await readFile(userFile, "utf8"), "// user-owned server\n");
+  });
+}
+
+test("template previews are offline, default to worker and reject invalid choices before writes", async (t) => {
+  const parent = await fixture(t);
+  for (const template of ["worker", "backend", "frontend", "fullstack"]) {
+    const result = await createProject({ name: "test-project", directory: join(parent, template), template, dryRun: true });
+    assert.equal(result.template, template);
+    assert.equal(result.remoteChanges, false);
+  }
+  assert.equal((await createProject({ name: "test-project", directory: join(parent, "default"), dryRun: true })).template, "worker");
+  await assert.rejects(createProject({ name: "test-project", directory: join(parent, "bad"), template: "../../bad" }), { code: "INVALID_INPUT" });
+  assert.deepEqual(await readdir(parent), []);
+});
+
+test("legacy manifests without a template remain valid and unchanged", () => {
+  const manifest = createManifest("test-project");
+  delete manifest.project.template;
+  assert.equal(validateManifest(manifest), manifest);
+  assert.equal(manifest.project.template, undefined);
+  assert.throws(() => validateManifest({ ...manifest, project: { ...manifest.project, template: "unknown" } }), /template/);
+});
+
+test("ASSETS is reserved for web templates but remains available in legacy worker projects", async (t) => {
+  const parent = await fixture(t);
+  for (const template of ["frontend", "fullstack"]) {
+    const root = join(parent, template);
+    await createProject({ name: "test-project", directory: root, template });
+    await assert.rejects(addResource({ directory: root, type: "kv", binding: "ASSETS" }), /ASSETS.*reserved/);
+    assert.deepEqual((await loadProject(root)).resources, {});
+  }
+  const root = join(parent, "worker");
+  await createProject({ name: "test-project", directory: root });
+  await addResource({ directory: root, type: "kv", binding: "ASSETS" });
+  assert.equal((await loadProject(root)).resources.ASSETS.type, "kv");
+});
+
+test("web templates reject ASSETS secrets before Terraform and without revealing their values", async (t) => {
+  const parent = await fixture(t);
+  for (const template of ["frontend", "fullstack"]) {
+    const root = join(parent, template);
+    await createProject({ name: "test-project", directory: root, template });
+    const result = await run(process.execPath, ["scripts/deploy.mjs"], {
+      cwd: root, allowFailure: true,
+      env: {
+        CLOUDFLARE_ACCOUNT_ID: "a".repeat(32), CLOUDFLARE_API_TOKEN: "fake-token",
+        TF_STATE_BUCKET: "fake-state", AWS_ACCESS_KEY_ID: "fake-id",
+        AWS_SECRET_ACCESS_KEY: "fake-secret", GITHUB_REF: "refs/heads/main",
+        CF_STACK_WORKER_SECRETS: '{"ASSETS":"private-secret-sentinel"}',
+      },
+    });
+    assert.notEqual(result.code, 0);
+    assert.match(result.stderr, /Invalid WORKER_SECRETS name/);
+    assert.doesNotMatch(result.stdout + result.stderr, /private-secret-sentinel/);
+    assert.equal((await readdir(root)).includes(".cf-stack"), false);
+  }
+});

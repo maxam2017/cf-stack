@@ -75,6 +75,12 @@ cf-stack setup --directory demo-service --account <id> --repo <owner/name> \
 
 ## 儲存庫操作
 
+建立時以 `--template worker|backend|frontend|fullstack` 選擇範本，
+預設 worker，儲存於 `project.template`；舊版可能沒有此欄位。
+Frontend／fullstack 保留 `ASSETS`，`/health` 與 `/api/*` 不得被 SPA fallback 覆蓋。
+不要將伺服器綁定或 secrets 放進前端程式碼及 `VITE_*` 變數。
+`add` 不會轉換範本或覆寫應用程式碼。
+
 請閱讀產生的 `AGENTS.md`。`resources.json` 是標準資源設定來源。
 直接傳入 argv，不要把使用者輸入插入 shell 字串。
 提交前檢查 diff；setup 不會在既有儲存庫自動提交無關變更。

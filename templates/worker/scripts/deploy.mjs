@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
 import { authorizePlan } from "./safety.mjs";
-import { validateManifest } from "./manifest.mjs";
+import { validateManifest, usesAssets } from "./manifest.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const manifest = validateManifest(JSON.parse(await readFile(new URL("../resources.json", import.meta.url), "utf8")));
@@ -24,7 +24,9 @@ try {
 }
 if (!secretValues || Array.isArray(secretValues) || typeof secretValues !== "object") throw new Error("WORKER_SECRETS must be a JSON object");
 for (const [key, value] of Object.entries(secretValues)) {
-  if (!/^[A-Z][A-Z0-9_]*$/.test(key) || key.startsWith("CF_STACK_") || Object.hasOwn(manifest.resources, key) || typeof value !== "string") {
+  if (!/^[A-Z][A-Z0-9_]*$/.test(key) || key.startsWith("CF_STACK_") ||
+      (key === "ASSETS" && usesAssets(manifest.project.template)) ||
+      Object.hasOwn(manifest.resources, key) || typeof value !== "string") {
     throw new Error("Invalid WORKER_SECRETS name, type, or binding conflict. Values are not logged.");
   }
 }

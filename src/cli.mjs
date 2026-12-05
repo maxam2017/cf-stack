@@ -4,7 +4,8 @@ import { createProject, addResource, loadProject } from "./project.mjs";
 import { readJson } from "./files.mjs";
 import { run } from "./process.mjs";
 import { StackError, requireValue, DOCS, VERSION } from "./errors.mjs";
-import { bindingIssue, suggestBinding } from "./manifest.mjs";
+import { bindingIssue, suggestBinding, TEMPLATES } from "./manifest.mjs";
+import { templateCatalog } from "./templates.mjs";
 
 export const options = {
   help: { type: "boolean", short: "h" },
@@ -15,6 +16,7 @@ export const options = {
   yes: { type: "boolean", short: "y" },
   directory: { type: "string", short: "d" },
   visibility: { type: "string" },
+  template: { type: "string" },
   resource: { type: "string", multiple: true },
   schedule: { type: "string", multiple: true },
   binding: { type: "string" },
@@ -27,7 +29,7 @@ export const options = {
 };
 
 const commands = {
-  create: "Create a local TypeScript Worker. Interactive mode offers setup afterwards.",
+  create: "Create a Worker, Hono backend, React frontend or fullstack project. Interactive mode offers setup afterwards.",
   setup: "Provision Cloudflare/GitHub setup. Requires --yes; --deploy additionally permits initial commit/push.",
   add: "Add kv, d1, r2, or cron to local files only.",
   status: "Read local setup progress without accessing cloud accounts.",
@@ -36,6 +38,7 @@ const commands = {
 const help = `cf-stack — Terraform + Cloudflare Workers + GitHub Actions
 
 cf-stack create [name] [--directory path] [--visibility private|public]
+                [--template worker|backend|frontend|fullstack]
                 [--resource kv:CACHE --resource d1:DB --resource r2:FILES]
                 [--schedule "*/5 * * * *"] [--install] [--setup --account id --repo owner/name]
 cf-stack setup  [--directory path] --account id --repo owner/name [--yes] [--deploy]
@@ -50,7 +53,8 @@ create/add never deploy unless create explicitly opts into --setup --deploy.
 setup --dry-run is offline; it previews targets without checking authentication.
 --yes approves the documented setup scope, never arbitrary destructive operations.
 Existing main branches use a queued production guard; let setup acquire/release it.
-Set CF_STACK_BOOTSTRAP_TOKEN to an Account API token with Account API Tokens: Edit.
+Authenticate with npx cf auth login --use-keyring.
+If account-token permissions are missing, use CF_STACK_BOOTSTRAP_TOKEN.
 Secrets are never accepted as flags or returned in JSON.
 Bindings are code names (env.DB). Cloudflare resource names are generated separately.
 
@@ -76,13 +80,13 @@ export async function main(args, io = {}) {
     return;
   }
   if (values.help) {
-    if (values.json) emit({ commands, options, documentation: `${DOCS}/cli.html` });
+    if (values.json) emit({ commands, options, templates: TEMPLATES, documentation: `${DOCS}/cli.html` });
     else process.stdout.write(help);
     return;
   }
   requireValue(Object.hasOwn(commands, command), `Unknown command: ${command}. Run cf-stack --help.`);
   const allowed = {
-    create: ["visibility", "resource", "schedule", "install", "setup", "deploy", "account", "repo"],
+    create: ["visibility", "template", "resource", "schedule", "install", "setup", "deploy", "account", "repo"],
     setup: ["account", "repo", "deploy"],
     add: ["binding", "name", "schedule"],
     status: [],
@@ -140,12 +144,12 @@ export async function main(args, io = {}) {
     requireValue((values.schedule?.length ?? 0) <= 1, "add cron accepts one --schedule");
     if (interactive) {
       if (type !== "cron" && binding === undefined) {
-        const { resources } = await loadProject(directory);
+        const { resources, project } = await loadProject(directory);
         const suggestion = suggestBinding(type, resources);
         binding = await ask("text", {
           message: `Worker binding in your code (e.g. env.${suggestion})?`,
           initialValue: suggestion,
-          validate: (value) => bindingIssue(value, { type, resources, allowExisting: true, name: values.name }),
+          validate: (value) => bindingIssue(value, { type, resources, template: project.template, allowExisting: true, name: values.name }),
         });
       }
       else if (type === "cron") schedule ??= await ask("text", { message: "Cron schedule?", placeholder: "*/5 * * * *" });
@@ -163,10 +167,16 @@ export async function main(args, io = {}) {
     requireValue(!values.deploy || values.setup, "--deploy requires --setup during create");
     let name = positionals[1];
     let visibility = values.visibility;
+    let template = values.template;
+    requireValue(template === undefined || TEMPLATES.includes(template), `--template must be ${TEMPLATES.join(", ")}`);
     let resources = values.resource;
     let crons = values.schedule ?? [];
     if (interactive) {
       name ??= await ask("text", { message: "Project name?", placeholder: "my-service" });
+      template ??= await ask("select", {
+        message: "Project template?", initialValue: "worker",
+        options: TEMPLATES.map((id) => ({ value: id, label: templateCatalog[id].label, hint: templateCatalog[id].stack })),
+      });
       visibility ??= await ask("select", { message: "GitHub repository visibility?", initialValue: "private", options: [
         { value: "private", label: "Private", hint: "repository and environment secrets stay private" },
         { value: "public", label: "Public", hint: "repository contents are public" },
@@ -185,7 +195,7 @@ export async function main(args, io = {}) {
             const binding = await ask("text", {
               message: `${type.toUpperCase()} binding in your code (e.g. env.${suggestion})?`,
               initialValue: suggestion,
-              validate: (value) => bindingIssue(value, { type, resources: chosen }),
+              validate: (value) => bindingIssue(value, { type, resources: chosen, template }),
             });
             chosen[binding] = { type };
             resources.push(`${type}:${binding}`);
@@ -199,7 +209,7 @@ export async function main(args, io = {}) {
       requireValue(values.account && values.repo, "--setup requires --account and --repo in non-interactive mode");
       requireValue(dryRun || values.yes, "--setup requires --yes after remote scope approval");
     }
-    created = await createProject({ name, directory: values.directory, visibility, resources: resources ?? [], crons, dryRun });
+    created = await createProject({ name, directory: values.directory, visibility, template, resources: resources ?? [], crons, dryRun });
     projectDirectory = created.directory;
     if (dryRun) {
       emit({

@@ -2,6 +2,8 @@
 import { createHash, randomUUID } from "node:crypto";
 
 const DEFAULT_BINDINGS = { kv: "CACHE", d1: "DB", r2: "FILES" };
+export const TEMPLATES = ["worker", "backend", "frontend", "fullstack"];
+export const usesAssets = (template) => ["frontend", "fullstack"].includes(template);
 
 export function suggestBinding(type, resources = {}) {
   const base = DEFAULT_BINDINGS[type] ?? "RESOURCE";
@@ -21,11 +23,12 @@ export class BindingConflictError extends Error {
   }
 }
 
-export function bindingIssue(binding, { type, resources = {}, allowExisting = false, name } = {}) {
+export function bindingIssue(binding, { type, resources = {}, allowExisting = false, name, template } = {}) {
   if (typeof binding !== "string" || !/^[A-Z][A-Z0-9_]{0,62}$/.test(binding)) {
     return `Use an uppercase code binding (e.g. ${suggestBinding(type, resources)}): letters, digits and underscores, up to 63 characters.`;
   }
   if (binding.startsWith("CF_STACK_")) return "CF_STACK_ is reserved. Choose another binding name.";
+  if (binding === "ASSETS" && usesAssets(template)) return "ASSETS is reserved for static assets in this template.";
   if (Object.hasOwn(resources, binding)) {
     const existing = resources[binding];
     if (allowExisting && existing.type === type && (!name || existing.name === name)) return undefined;
@@ -43,10 +46,12 @@ export function validateManifest(value) {
     fail("project.id must be a UUID v4; keep it stable");
   }
   if (!["private", "public"].includes(value.project?.visibility)) fail("visibility must be private or public");
+  if (value.project.template !== undefined && !TEMPLATES.includes(value.project.template)) fail("unsupported project.template");
   if (!value.resources || Array.isArray(value.resources) || typeof value.resources !== "object") fail("resources must be an object");
   const names = new Set();
   for (const [binding, resource] of Object.entries(value.resources)) {
     if (!/^[A-Z][A-Z0-9_]{0,62}$/.test(binding) || binding.startsWith("CF_STACK_")) fail(`invalid or reserved binding ${binding}`);
+    if (binding === "ASSETS" && usesAssets(value.project.template)) fail("ASSETS is reserved for static assets in this template");
     if (!["kv", "d1", "r2"].includes(resource?.type)) fail(`unsupported type for ${binding}`);
     if (!/^[a-z][a-z0-9-]{1,61}[a-z0-9]$/.test(resource?.name ?? "")) fail(`invalid name for ${binding}`);
     if (resource.name === `${value.project.name}-tfstate-${value.project.id.slice(0, 8)}`) fail("the state bucket cannot be an application resource");
@@ -59,15 +64,15 @@ export function validateManifest(value) {
   }
   if (new Set(value.crons).size !== value.crons.length) fail("duplicate cron expression");
   if (Object.keys(value).some((key) => !["$schema", "schemaVersion", "project", "resources", "crons"].includes(key))) fail("unknown top-level fields");
-  if (Object.keys(value.project).some((key) => !["name", "id", "visibility"].includes(key))) fail("unknown project fields");
+  if (Object.keys(value.project).some((key) => !["name", "id", "visibility", "template"].includes(key))) fail("unknown project fields");
   return value;
 }
 
-export function createManifest(name, visibility = "private") {
+export function createManifest(name, visibility = "private", template = "worker") {
   return validateManifest({
     $schema: "./resources.schema.json",
     schemaVersion: 1,
-    project: { name, id: randomUUID(), visibility },
+    project: { name, id: randomUUID(), visibility, template },
     resources: {},
     crons: [],
   });

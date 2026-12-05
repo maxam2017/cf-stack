@@ -1,6 +1,10 @@
 # Agent operating instructions
 
 This project runs independently of the cf-stack generator.
+Template: `__TEMPLATE_ID__` (__TEMPLATE_STACK__). Read `TEMPLATE.md` for its layout.
+For frontend/fullstack, keep `/health` and `/api/*` routed to the Worker before
+SPA fallback. `ASSETS` is reserved; keep bindings/secrets out of client modules
+and public `VITE_*` values. Do not change project.template to convert source.
 
 ## Source of truth
 

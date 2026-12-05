@@ -1,5 +1,17 @@
 # 發佈檢查清單
 
+## 0.2.0
+
+- 新增 `--template worker|backend|frontend|fullstack` 及互動選擇。
+- 以 `project.template` 記錄範本，schemaVersion 不變；
+  沒有此欄位的舊版專案仍為有效 worker。網頁範本保留 `ASSETS`。
+- 新增 Hono API、React SPA 靜態資源及同 origin 的 fullstack 路由。
+- 本機 smoke test 測試四種範本、模擬 KV/D1/R2、
+  Worker 重新載入、React HMR WebSocket 更新及正式建置的 SPA/API 路由。
+  這些是本機 runtime 測試，不是實際雲端整合測試。
+- 測試打包套件所產生的四種專案，不只測原始碼。
+- 保留 v0.1.0 文件快照。
+
 ## 本機檢查
 
 ```sh
@@ -12,8 +24,11 @@ npm run docs:build
 npm pack --dry-run
 ```
 
-在獨立目錄產生包含 KV、D1、R2 與 Cron 的 Worker，安裝依賴並執行 npm 檢查，
+在獨立目錄產生四種包含 KV、D1、R2 與 Cron 的範本，安裝依賴並執行 npm 檢查，
 以及 Terraform `init -backend=false` 和 `validate`。也要驗證無資源的專案。
+
+Frontend／fullstack 須保留 `/health`，未知 API 回傳 JSON 404，
+頁面路徑回傳 SPA。Dev 與 production preview 都要檢查。
 
 測試 npm tarball，不只測原始碼：
 範本 `.github` 工作流程、隱藏檔、腳本、schema 及 CLI 執行檔都須包含在內。

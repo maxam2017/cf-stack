@@ -7,6 +7,23 @@ English · [繁體中文](README.zh-TW.md)
 A CLI for creating TypeScript Cloudflare Workers projects with Terraform
 and GitHub Actions.
 
+## Templates
+
+| Template | Stack |
+| --- | --- |
+| `worker` (default) | TypeScript Worker |
+| `backend` | Hono + TypeScript |
+| `frontend` | React + Vite SPA, Workers Static Assets |
+| `fullstack` | React + Vite SPA and Hono `/api/*` in one Worker |
+
+```sh
+npx cf-stack create my-app --template fullstack
+```
+
+One `npm run dev` starts the local Worker and, for web templates, React HMR.
+Server changes reload automatically. Web templates do not include SSR.
+See [template documentation](https://maxam2017.github.io/cf-stack/templates.html).
+
 ```sh
 npx cf-stack create
 ```

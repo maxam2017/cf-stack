@@ -1,5 +1,5 @@
 import MarkdownIt from "markdown-it";
-import { readFile, writeFile, mkdir, stat, cp } from "node:fs/promises";
+import { readFile, writeFile, mkdir, stat, cp, readdir } from "node:fs/promises";
 import { createServer } from "node:http";
 import { resolve, join, extname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,7 +12,7 @@ const { version } = JSON.parse(await readFile(join(root, "package.json"), "utf8"
 const base = process.env.DOCS_BASE ?? "/cf-stack/";
 if (!/^\/[a-zA-Z0-9/_-]*\/$/.test(base) && base !== "/") throw new Error("DOCS_BASE must be an absolute path ending with /");
 const pages = [
-  ["index", "Overview"], ["getting-started", "Quick start"], ["cli", "CLI reference"],
+  ["index", "Overview"], ["getting-started", "Quick start"], ["templates", "Templates"], ["cli", "CLI reference"],
   ["agents", "For agents"], ["resources", "Resources & migrations"], ["setup", "Cloud setup"],
   ["production-guard", "Production coordination"],
   ["state", "Terraform state"], ["destructive-changes", "Destructive changes"],
@@ -30,7 +30,7 @@ const locales = [
   },
   {
     lang: "zh-TW", prefix: "zh-TW/", label: "繁體中文",
-    titles: ["概覽", "快速開始", "CLI 參考", "代理程式操作", "資源與資料庫遷移", "雲端設定",
+    titles: ["概覽", "快速開始", "專案範本", "CLI 參考", "代理程式操作", "資源與資料庫遷移", "雲端設定",
       "正式環境協調", "Terraform 狀態", "破壞性變更", "疑難排解", "安全與費用", "發佈檢查清單"],
     description: "cf-stack 使用文件：透過 CLI 建立 TypeScript Cloudflare Workers 專案，使用 Terraform 管理資源並以 GitHub Actions 部署。",
     navigation: "文件導覽", versionLabel: "使用文件", managerLabel: "套件管理工具",
@@ -67,17 +67,28 @@ md.renderer.rules.fence = (tokens, index, options, env, renderer) => {
 const css = await readFile(join(root, "scripts/docs.css"), "utf8");
 await mkdir(output, { recursive: true });
 const clientScript = await readFile(join(root, "scripts/docs-client.js"), "utf8");
-for (const versionPrefix of ["", `v${version}/`]) {
+const builds = [
+  { versionPrefix: "", pageVersion: version, contentRoot: source },
+  { versionPrefix: `v${version}/`, pageVersion: version, contentRoot: source },
+];
+for (const entry of await readdir(join(source, "versions"), { withFileTypes: true })) {
+  if (!entry.isDirectory() || !/^\d+\.\d+\.\d+$/.test(entry.name) || entry.name === version) continue;
+  builds.push({ versionPrefix: `v${entry.name}/`, pageVersion: entry.name,
+    contentRoot: join(source, "versions", entry.name), archived: true });
+}
+for (const { versionPrefix, pageVersion, contentRoot, archived } of builds) {
   for (const locale of locales) {
+    const available = new Set(await readdir(join(contentRoot, locale.prefix)));
+    const pageEntries = [...pages.entries()].filter(([, [slug]]) => !archived || available.has(`${slug}.md`));
     const prefix = versionPrefix + locale.prefix;
     await mkdir(join(output, prefix), { recursive: true });
     await writeFile(join(output, prefix, "style.css"), css);
     await writeFile(join(output, prefix, "docs.js"), clientScript);
     await cp(join(root, "scripts/fonts"), join(output, prefix, "fonts"), { recursive: true });
     const pageBase = base + prefix;
-    for (const [pageIndex, [slug]] of pages.entries()) {
+    for (const [pageIndex, [slug]] of pageEntries) {
       const title = locale.titles[pageIndex];
-      const text = await readFile(join(source, locale.prefix, `${slug}.md`), "utf8");
+      const text = await readFile(join(contentRoot, locale.prefix, `${slug}.md`), "utf8");
       const env = { locale };
       const tokens = md.parse(text, env);
       const headings = [];
@@ -97,19 +108,19 @@ for (const versionPrefix of ["", `v${version}/`]) {
         headings.push({ id, text, level: token.tag });
       }
       const content = md.renderer.render(tokens, md.options, env).replaceAll(/href="([^"]+)\.md(#[^"]*)?"/g, 'href="$1.html$2"');
-      const nav = pages.map(([id], index) => `<a href="${pageBase}${id === "index" ? "" : `${id}.html`}"${id === slug ? ' aria-current="page"' : ""}>${escape(locale.titles[index])}</a>`).join("");
+      const nav = pageEntries.map(([index, [id]]) => `<a href="${pageBase}${id === "index" ? "" : `${id}.html`}"${id === slug ? ' aria-current="page"' : ""}>${escape(locale.titles[index])}</a>`).join("");
       const languages = locales.map((target) => `<a lang="${target.lang}" hreflang="${target.lang}" href="${base}${versionPrefix}${target.prefix}${slug === "index" ? "" : `${slug}.html`}"${target.lang === locale.lang ? ' aria-current="true"' : ""}>${target.label}</a>`).join("");
       const toc = headings.length ? `<aside class="toc" aria-label="${locale.onThisPage}"><p class="toc-label">${locale.onThisPage}</p><nav>${headings.map((heading) => `<a href="#${encodeURIComponent(heading.id)}"${heading.level === "h3" ? ' class="toc-subheading"' : ""}>${escape(heading.text)}</a>`).join("")}</nav></aside>` : "";
       await writeFile(join(output, prefix, `${slug}.html`), `<!doctype html>
 <html lang="${locale.lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="${escape(locale.description)}">
 <title>${escape(title)} · cf-stack</title><link rel="stylesheet" href="${pageBase}style.css"><script src="${pageBase}docs.js" defer></script></head>
-<body><a class="skip-link" href="#main-content">${locale.skip}</a><header class="site-header"><div class="brand-group"><a class="brand" href="${pageBase}">cf-stack</a><span class="version">${locale.versionLabel} · v${escape(version)}</span></div><div class="header-tools"><div class="languages" role="group" aria-label="Language / 語言">${languages}</div><a class="source-link" href="https://github.com/maxam2017/cf-stack">GitHub</a><a class="source-link" href="https://www.npmjs.com/package/cf-stack">npm</a></div></header>
-<div class="layout"><aside class="sidebar"><p class="sidebar-label">${locale.navigation}</p><nav aria-label="${locale.navigation}">${nav}</nav></aside><details class="mobile-nav"><summary>${locale.navigation}</summary><nav aria-label="${locale.navigation}">${nav}</nav></details><main id="main-content" tabindex="-1"><p class="breadcrumb"><a href="${pageBase}">cf-stack</a><span>/</span>${escape(title)}</p><article>${content}<footer>${escape(locale.footer(version))}</footer></article></main>${toc}</div></body></html>`);
+<body><a class="skip-link" href="#main-content">${locale.skip}</a><header class="site-header"><div class="brand-group"><a class="brand" href="${pageBase}">cf-stack</a><span class="version">${locale.versionLabel} · v${escape(pageVersion)}</span></div><div class="header-tools"><div class="languages" role="group" aria-label="Language / 語言">${languages}</div><a class="source-link" href="https://github.com/maxam2017/cf-stack">GitHub</a><a class="source-link" href="https://www.npmjs.com/package/cf-stack">npm</a></div></header>
+<div class="layout"><aside class="sidebar"><p class="sidebar-label">${locale.navigation}</p><nav aria-label="${locale.navigation}">${nav}</nav></aside><details class="mobile-nav"><summary>${locale.navigation}</summary><nav aria-label="${locale.navigation}">${nav}</nav></details><main id="main-content" tabindex="-1"><p class="breadcrumb"><a href="${pageBase}">cf-stack</a><span>/</span>${escape(title)}</p><article>${content}<footer>${escape(locale.footer(pageVersion))}</footer></article></main>${toc}</div></body></html>`);
     }
   }
 }
-console.log(`Built ${pages.length} pages in ${locales.length} languages plus v${version} snapshots → docs/dist`);
+console.log(`Built ${pages.length} pages in ${locales.length} languages, v${version} and ${builds.length - 2} archived version(s) → docs/dist`);
 if (process.argv.includes("--serve")) {
   const port = Number(process.env.PORT ?? 4173);
   createServer(async (req, res) => {

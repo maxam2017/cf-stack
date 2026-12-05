@@ -1,11 +1,12 @@
 import { readdir, readFile, writeFile, mkdir, lstat } from "node:fs/promises";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createManifest, withResource, validateManifest, BindingConflictError } from "./manifest.mjs";
+import { createManifest, withResource, validateManifest, BindingConflictError, TEMPLATES, usesAssets } from "./manifest.mjs";
+import { templateCatalog } from "./templates.mjs";
 import { atomicJson, readJson, withLock } from "./files.mjs";
 import { requireValue, StackError, DOCS } from "./errors.mjs";
 
-const templateRoot = fileURLToPath(new URL("../templates/worker/", import.meta.url));
+const templateRoot = fileURLToPath(new URL("../templates/", import.meta.url));
 export const TYPES = ["kv", "d1", "r2"];
 
 function manifestFailure(error) {
@@ -35,6 +36,7 @@ export const resourceSchema = {
         name: { type: "string", pattern: "^[a-z][a-z0-9-]{1,30}[a-z0-9]$" },
         id: { type: "string", format: "uuid" },
         visibility: { enum: ["private", "public"] },
+        template: { enum: TEMPLATES },
       },
     },
     resources: {
@@ -46,6 +48,10 @@ export const resourceSchema = {
     },
     crons: { type: "array", uniqueItems: true, items: { type: "string", maxLength: 128 } },
   },
+  allOf: [{
+    if: { properties: { project: { required: ["template"], properties: { template: { enum: ["frontend", "fullstack"] } } } } },
+    then: { properties: { resources: { propertyNames: { not: { const: "ASSETS" } } } } },
+  }],
 };
 
 export async function loadProject(root) {
@@ -54,17 +60,29 @@ export async function loadProject(root) {
   try { return validateManifest(manifest); } catch (error) { throw new StackError("INVALID_MANIFEST", error.message, { exitCode: 2 }); }
 }
 
-async function copyTemplates(source, target, name) {
-  await mkdir(target, { recursive: true });
+async function collectTemplates(source, prefix, files) {
   for (const entry of await readdir(source, { withFileTypes: true })) {
     const filename = entry.name === "gitignore.template" ? ".gitignore" : entry.name.replace(/\.template$/, "");
-    const output = join(target, filename);
-    if (entry.isDirectory()) await copyTemplates(join(source, entry.name), output, name);
-    else {
-      const content = (await readFile(join(source, entry.name), "utf8"))
-        .replaceAll("__PROJECT_NAME__", name).replaceAll("__CF_STACK_DOCS__", DOCS);
-      await writeFile(output, content, { flag: "wx" });
-    }
+    const relative = join(prefix, filename);
+    if (entry.isDirectory()) await collectTemplates(join(source, entry.name), relative, files);
+    else files.set(relative, await readFile(join(source, entry.name), "utf8"));
+  }
+}
+
+async function copyTemplates(target, name, template) {
+  const spec = templateCatalog[template];
+  const files = new Map();
+  for (const layer of spec.layers) await collectTemplates(join(templateRoot, layer), "", files);
+  const pkg = JSON.parse(files.get("package.json"));
+  if (spec.dependencies) pkg.dependencies = { ...pkg.dependencies, ...spec.dependencies };
+  if (spec.devDependencies) pkg.devDependencies = { ...pkg.devDependencies, ...spec.devDependencies };
+  files.set("package.json", JSON.stringify(pkg, null, 2) + "\n");
+  for (const [relative, text] of files) {
+    const output = join(target, relative);
+    await mkdir(dirname(output), { recursive: true });
+    const content = text.replaceAll("__PROJECT_NAME__", name).replaceAll("__CF_STACK_DOCS__", DOCS)
+      .replaceAll("__TEMPLATE_ID__", template).replaceAll("__TEMPLATE_STACK__", spec.stack);
+    await writeFile(output, content, { flag: "wx" });
   }
 }
 
@@ -81,6 +99,7 @@ export async function writeTypes(root, manifest) {
   await writeFile(path, [
     "// Generated from resources.json. Edit resources.json, not this file.",
     "interface Env {", "  CF_STACK_PROJECT_ID: string;", "  CF_STACK_REVISION: string;",
+    ...(usesAssets(manifest.project.template) ? ["  ASSETS: Fetcher;"] : []),
     ...Object.entries(manifest.resources).map(([binding, item]) => `  ${binding}: ${types[item.type]};`),
     "}", "",
   ].join("\n"));
@@ -100,10 +119,11 @@ async function reconcileResources(root, manifest) {
   await writeTypes(root, manifest);
 }
 
-export async function createProject({ name, directory, visibility = "private", resources = [], crons = [], dryRun = false }) {
+export async function createProject({ name, directory, visibility = "private", template = "worker", resources = [], crons = [], dryRun = false }) {
+  requireValue(TEMPLATES.includes(template), `--template must be ${TEMPLATES.join(", ")}`);
   let manifest;
   try {
-    manifest = createManifest(name, visibility);
+    manifest = createManifest(name, visibility, template);
     for (const entry of resources) {
       const [type, binding, extra] = entry.split(":");
       requireValue(type && binding && !extra, "--resource must be type:BINDING, for example d1:DB");
@@ -118,15 +138,15 @@ export async function createProject({ name, directory, visibility = "private", r
     await lstat(root);
     throw new StackError("PATH_EXISTS", `Target already exists: ${root}. No files were overwritten.`, { exitCode: 3 });
   } catch (error) { if (error.code !== "ENOENT") throw error; }
-  if (dryRun) return { dryRun: true, directory: root, name, visibility, resources, crons, remoteChanges: false };
+  if (dryRun) return { dryRun: true, directory: root, name, visibility, template, resources, crons, remoteChanges: false };
   await mkdir(dirname(root), { recursive: true });
   await mkdir(root); // Exclusive target creation; never overwrite an existing directory.
-  await copyTemplates(templateRoot, root, name);
+  await copyTemplates(root, name, template);
   await writeFile(join(root, "scripts/manifest.mjs"), await readFile(new URL("./manifest.mjs", import.meta.url)));
   await atomicJson(join(root, "resources.json"), manifest);
   await atomicJson(join(root, "resources.schema.json"), resourceSchema);
   await reconcileResources(root, manifest);
-  return { directory: root, projectId: manifest.project.id, name, visibility, resources: manifest.resources, remoteChanges: false };
+  return { directory: root, projectId: manifest.project.id, name, visibility, template, resources: manifest.resources, remoteChanges: false };
 }
 
 export async function addResource({ directory = process.cwd(), type, binding, name, cron, dryRun = false }) {

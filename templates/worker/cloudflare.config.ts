@@ -1,15 +1,17 @@
 import { readFileSync, existsSync } from "node:fs";
 import { bindings, defineConfig, triggers } from "cf/config";
 import { localId } from "./scripts/local-id.mjs";
+import { usesAssets } from "./scripts/manifest.mjs";
 
 const manifest = JSON.parse(readFileSync(new URL("./resources.json", import.meta.url), "utf8"));
 const outputPath = new URL("./.cf-stack/bindings.json", import.meta.url);
 const deployed = process.env.CF_STACK_DEPLOY === "1" && existsSync(outputPath)
   ? JSON.parse(readFileSync(outputPath, "utf8")) : {};
-const env: Record<string, ReturnType<typeof bindings.text> | ReturnType<typeof bindings.kv> | ReturnType<typeof bindings.d1> | ReturnType<typeof bindings.r2> | ReturnType<typeof bindings.secret>> = {
+const env: Record<string, ReturnType<typeof bindings.text> | ReturnType<typeof bindings.kv> | ReturnType<typeof bindings.d1> | ReturnType<typeof bindings.r2> | ReturnType<typeof bindings.secret> | ReturnType<typeof bindings.assets>> = {
   CF_STACK_PROJECT_ID: bindings.text(manifest.project.id),
   CF_STACK_REVISION: bindings.text(process.env.GITHUB_SHA ?? "local"),
 };
+if (usesAssets(manifest.project.template)) env.ASSETS = bindings.assets();
 
 for (const [binding, value] of Object.entries(manifest.resources)) {
   const resource = value as { type: "kv" | "d1" | "r2"; name: string };
@@ -34,6 +36,12 @@ export default defineConfig({
     workersDev: true,
     previewUrls: false,
     env,
+    ...(usesAssets(manifest.project.template) ? {
+      assets: {
+        notFoundHandling: "single-page-application" as const,
+        runWorkerFirst: ["/health", "/api", "/api/*"],
+      },
+    } : {}),
     triggers: manifest.crons.map((schedule: string) => triggers.scheduled({ schedule })),
   },
 });

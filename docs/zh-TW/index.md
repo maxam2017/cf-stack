@@ -9,6 +9,8 @@ npx cf-stack create
 ```
 
 互動模式會詢問儲存庫的公開或私人設定，以及是否使用 KV、D1、R2 與 Cron。
+可選擇 worker、Hono backend、React frontend 或 React + Hono
+fullstack [範本](templates.md)。
 `create` 先產生本機檔案，再詢問是否設定雲端資源及部署。
 `add` 只修改本機檔案。
 
@@ -40,6 +42,7 @@ Setup 會記錄完成的步驟，失敗後可繼續執行。
 專案支援本機開發與單一正式環境，使用個人 GitHub 帳號。
 Setup 只建立新資源，不接管既有資源。
 
+Frontend 與 fullstack 為用戶端渲染的 SPA，不包含 SSR。
 目前不支援 staging 環境、PR 預覽、自動啟用計費、資源刪除指令或範本升級。
 
 ## 驗證狀態

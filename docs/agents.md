@@ -78,6 +78,12 @@ immediate repetition will solve the problem.
 
 ## Repository work
 
+Select `--template worker|backend|frontend|fullstack` during create. It defaults
+to worker and is recorded in `project.template`; older manifests may omit it.
+Frontend/fullstack reserve `ASSETS`, and `/health` and `/api/*` must bypass SPA
+fallback. Keep server bindings/secrets out of client source and `VITE_*` values.
+`add` never converts templates or overwrites application source.
+
 Read the generated `AGENTS.md`. `resources.json` is the standard resource source.
 Use direct argv invocation rather than interpolating user values into a shell.
 Review diffs before committing. On existing repos, setup never auto-commits

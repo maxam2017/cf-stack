@@ -9,6 +9,7 @@ import { run } from "../src/process.mjs";
 import { destructiveChanges, authorizePlan } from "../templates/worker/scripts/safety.mjs";
 import { atomicJson, withLock } from "../src/files.mjs";
 import { hostname } from "node:os";
+import { DOCS } from "../src/errors.mjs";
 
 const tempRoot = process.env.TMPDIR ?? tmpdir();
 async function fixture(t) {
@@ -74,7 +75,7 @@ test("create emits an independent project and never overwrites existing targets"
   assert.match(await readFile(join(root, "src/env.d.ts"), "utf8"), /DB: D1Database/);
   assert.match(await readFile(join(root, ".gitignore"), "utf8"), /\.cf-stack/);
   assert.match(await readFile(join(root, "scripts/manifest.mjs"), "utf8"), /validateManifest/);
-  assert.match(await readFile(join(root, "README.md"), "utf8"), /cf-stack\/v0\.1\.0/);
+  assert.ok((await readFile(join(root, "README.md"), "utf8")).includes(DOCS));
   assert.doesNotMatch(await readFile(join(root, "scripts/deploy.mjs"), "utf8"), /__CF_STACK_DOCS__/);
   assert.match(await readFile(join(root, "package.json"), "utf8"), /my-worker/);
   assert.doesNotMatch(await readFile(join(root, "package.json"), "utf8"), /"cf-stack":/);

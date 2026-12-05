@@ -18,6 +18,10 @@
 npx cf-stack create
 ```
 
+The wizard offers worker, backend (Hono), frontend (React + Vite) and fullstack
+(React + Hono) templates. To choose explicitly, pass e.g. `--template fullstack`.
+See [project templates](templates.md) for their entry points and routing.
+
 Use the tabs on each command block to view pnpm, Yarn or Bun launcher commands.
 Yarn examples use modern Yarn (`yarn dlx`), not Yarn Classic.
 Generated projects still require `npm install`: setup and CI depend on

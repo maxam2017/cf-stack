@@ -7,6 +7,23 @@
 用來建立 TypeScript Cloudflare Workers 專案的 CLI，
 使用 Terraform 管理資源，並透過 GitHub Actions 部署。
 
+## 範本
+
+| 範本 | 技術組合 |
+| --- | --- |
+| `worker`（預設） | TypeScript Worker |
+| `backend` | Hono + TypeScript |
+| `frontend` | React + Vite SPA，Workers Static Assets |
+| `fullstack` | React + Vite SPA 與 Hono `/api/*`，共用一個 Worker |
+
+```sh
+npx cf-stack create my-app --template fullstack
+```
+
+使用一個 `npm run dev` 啟動本機 Worker 與網頁範本的 React HMR。
+伺服器程式碼會自動重新載入。網頁範本不包含 SSR。
+詳見[範本文件](https://maxam2017.github.io/cf-stack/zh-TW/templates.html)。
+
 ## 建立專案
 
 ```sh

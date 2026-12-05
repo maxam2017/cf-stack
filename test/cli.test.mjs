@@ -21,7 +21,7 @@ test("noninteractive missing input fails promptly with structured error", async 
   assert.equal(result.stderr, "");
 });
 test("unknown options and inappropriate flags fail rather than being ignored", async () => {
-  for (const args of [["create", "demo", "--surprise"], ["add", "kv", "--deploy"], ["create", "demo", "--deploy"]]) {
+  for (const args of [["create", "demo", "--surprise"], ["add", "kv", "--deploy"], ["create", "demo", "--deploy"], ["setup", "--template", "backend"]]) {
     const result = await cli([...args, "--non-interactive", "--json"]);
     assert.equal(result.code, 2);
     assert.equal(JSON.parse(result.stdout).ok, false);
@@ -71,6 +71,10 @@ test("wizard rejects duplicate bindings in place and lets the user finish with u
     isTTY: true,
     onResult: (value) => { result = value; },
     prompts: {
+      select: async (config) => {
+        assert.equal(config.initialValue, "worker");
+        return "worker";
+      },
       multiselect: async () => ["kv", "d1", "r2"],
       text: async (config) => {
         const type = config.message.split(" ")[0];
@@ -90,6 +94,34 @@ test("wizard rejects duplicate bindings in place and lets the user finish with u
   assert.match(feedback[0], /TEST.*KV/);
   const manifest = JSON.parse(await readFile(join(directory, "resources.json"), "utf8"));
   assert.deepEqual(Object.keys(manifest.resources), ["TEST", "DB", "FILES"]);
+});
+test("template selection is available in help, dry-run and interactive creation", async (t) => {
+  const parent = await mkdtemp(join(process.env.TMPDIR ?? tmpdir(), "cf-stack-cli-templates-"));
+  t.after(() => rm(parent, { recursive: true, force: true }));
+  const help = JSON.parse((await cli(["--help", "--json"])).stdout);
+  assert.deepEqual(help.data.templates, ["worker", "backend", "frontend", "fullstack"]);
+  for (const template of help.data.templates) {
+    const preview = await cli(["create", "test-project", "--template", template, "--directory", join(parent, template), "--dry-run", "--json"]);
+    assert.equal(preview.code, 0);
+    assert.equal(JSON.parse(preview.stdout).data.template, template);
+  }
+  const invalid = await cli(["create", "test-project", "--template", "nextjs", "--directory", join(parent, "invalid"), "--json"]);
+  assert.equal(invalid.code, 2);
+  assert.deepEqual(await readdir(parent), []);
+  let result;
+  await main(["create", "test-project", "--visibility", "private", "--directory", join(parent, "interactive")], {
+    isTTY: true, onResult: (value) => { result = value; },
+    prompts: {
+      select: async (config) => {
+        assert.deepEqual(config.options.map((option) => option.value), help.data.templates);
+        return "fullstack";
+      },
+      multiselect: async () => [],
+      confirm: async () => false,
+      isCancel: () => false,
+    },
+  });
+  assert.equal(result.data.template, "fullstack");
 });
 test("duplicate binding flags return actionable conflict details without writing any files", async (t) => {
   const parent = await mkdtemp(join(process.env.TMPDIR ?? tmpdir(), "cf-stack-binding-"));

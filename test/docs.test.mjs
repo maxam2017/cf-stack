@@ -23,6 +23,10 @@ test("docs build includes both languages, versioned links and package manager ex
     await access(resolve("docs/dist", relative || "index.html"));
   }
   await access(join("docs/dist", `v${pkg.version}/agents.html`));
+  const archived = await readFile("docs/dist/v0.1.0/cli.html", "utf8");
+  assert.match(archived, /Documentation · v0\.1\.0/);
+  assert.doesNotMatch(archived, /--template|v0\.2\.0|templates\.html/);
+  await access("docs/dist/v0.1.0/zh-TW/cli.html");
   const pages = (await readdir("docs")).filter((file) => file.endsWith(".md"));
   for (const versionPrefix of ["", `v${pkg.version}/`]) {
     for (const language of ["", "zh-TW/"]) {

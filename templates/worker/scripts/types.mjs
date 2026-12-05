@@ -1,5 +1,5 @@
 import { readFile, writeFile } from "node:fs/promises";
-import { validateManifest } from "./manifest.mjs";
+import { validateManifest, usesAssets } from "./manifest.mjs";
 
 const root = new URL("../", import.meta.url);
 const manifest = validateManifest(JSON.parse(await readFile(new URL("resources.json", root), "utf8")));
@@ -10,6 +10,7 @@ await writeFile(new URL("src/env.d.ts", root), [
   "interface Env {",
   "  CF_STACK_PROJECT_ID: string;",
   "  CF_STACK_REVISION: string;",
+  ...(usesAssets(manifest.project.template) ? ["  ASSETS: Fetcher;"] : []),
   ...fields,
   "}",
   "",
