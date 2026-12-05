@@ -79,8 +79,8 @@ async function smokeTemplate(template) {
       await env.FILES.put("probe", "r2-ok");
       return Response.json({ row, kv: await env.CACHE.get("probe"), r2: await (await env.FILES.get("probe"))?.text() });`;
   await writeFile(index, hono ? original.replace(
-    'app.all("/api",',
-    `app.get("/api/__storage_probe", async (c) => { const env = c.env; ${probe} });\napp.all("/api",`,
+    "app.onError(",
+    `app.get("/api/__storage_probe", async (c) => { const env = c.env; ${probe} });\napp.onError(`,
   ) : original.replace(
     'if (pathname === "/health")',
     `if (pathname === "/api/__storage_probe") {
