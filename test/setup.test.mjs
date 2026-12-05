@@ -26,7 +26,7 @@ function cloud() {
       state.guardRuns.filter((run) => run.status === "queued").forEach((run) => { run.status = "in_progress"; });
     }
   };
-  const permissions = ["Workers Scripts Write", "Account Settings Read", "Workers KV Storage Write", "D1 Write", "Workers R2 Storage Write", "Workers R2 Storage Bucket Item Write"].map((name, index) => ({ name, id: `permission-${index}`, is_selectable: true }));
+  const permissions = ["Workers Scripts Write", "Account Settings Read", "Workers KV Storage Write", "D1 Write", "Workers R2 Storage Write", "Workers R2 Storage Bucket Item Write"].map((name, index) => ({ name, id: `permission-${index}`, is_selectable: name !== "Account Settings Read" }));
   const exec = async (command, args, options = {}) => {
     state.calls.push({ command, args, input: options.input });
     const credentialWrite = (command.endsWith("/cf") && args[0] === "accounts" && ["create", "delete"].includes(args[2])) ||
@@ -484,9 +484,17 @@ test("workflow success without matching health identity is not reported as deplo
   fake.state.healthProjectId = "wrong-project";
   await assert.rejects(setupProject({ ...options(root), deploy: true }, fake), { code: "SMOKE_TEST_FAILED" });
 });
-test("permission resolver grants only selected services and fails closed", () => {
+test("permission resolver prefers selectable groups and accepts non-selectable baseline groups", () => {
   assert.deepEqual(deploymentPermissions(createManifest("test-worker")), ["Workers Scripts Write", "Account Settings Read"]);
-  assert.throws(() => resolvePermissions([{ name: "D1 Write", id: "id", is_selectable: false }], ["D1 Write"]), { code: "MISSING_PERMISSION" });
+  assert.deepEqual(resolvePermissions([
+    { name: "Workers Scripts Write", id: "selectable", is_selectable: true },
+    { name: "Account Settings Read", id: "baseline", is_selectable: false },
+  ], ["Workers Scripts Write", "Account Settings Read"]), [{ id: "selectable" }, { id: "baseline" }]);
+  assert.deepEqual(resolvePermissions([
+    { name: "D1 Write", id: "preferred", is_selectable: true },
+    { name: "D1 Write", id: "legacy", is_selectable: false },
+  ], ["D1 Write"]), [{ id: "preferred" }]);
+  assert.throws(() => resolvePermissions([{ name: "D1 Write", is_selectable: true }], ["D1 Write"]), { code: "MISSING_PERMISSION" });
 });
 test("R2 probe verifies conditional writes and only cleans up its unique probe key", async () => {
   const commands = [];

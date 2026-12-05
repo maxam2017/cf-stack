@@ -21,8 +21,13 @@ export function deploymentPermissions(manifest) {
 
 export function resolvePermissions(groups, names) {
   return names.map((name) => {
-    const permission = groups.find((group) => group.name === name && group.is_selectable !== false);
-    if (!permission?.id) throw new StackError("MISSING_PERMISSION", `${name} is not available to this credential. Use a bootstrap token that can grant it, then retry.`, { exitCode: 4, guide: "setup" });
+    // Prefer a selectable group, but do not reject a known group solely because
+    // Cloudflare marks it non-selectable. Some required baseline groups (for
+    // example Account Settings Read) are accepted by account-token creation
+    // even though the dashboard/API reports is_selectable: false.
+    const permission = groups.find((group) => group.name === name && group.id && group.is_selectable !== false)
+      ?? groups.find((group) => group.name === name && group.id);
+    if (!permission) throw new StackError("MISSING_PERMISSION", `${name} is not available to this credential. Verify the account role and token scopes, or use a bootstrap token that can grant it.`, { exitCode: 4, guide: "setup" });
     return { id: permission.id };
   });
 }
