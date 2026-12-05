@@ -56,14 +56,6 @@ This is an SPA + API template, not an SSR framework. It does not include
 Server Components, Server Actions, file-based routing, framework-level caching
 or an authentication system. Add client routing or validation as needed.
 
-## Styling
-
-Frontend and fullstack applications import `src/client/style.css` from
-`main.tsx`. Vite processes plain CSS and fingerprints the self-hosted Inter and
-JetBrains Mono font files. The sample theme follows the documentation palette,
-including light and dark color schemes. No Tailwind, CSS-in-JS or component
-library is configured; add one if the project needs it.
-
 ## Local development
 
 ```sh
