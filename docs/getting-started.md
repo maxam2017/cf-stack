@@ -8,7 +8,9 @@
 - Cloudflare account with R2 already enabled and a workers.dev subdomain.
 - Cloudflare account with an Account API token holding Account API Tokens: Edit,
   or a cf OAuth login that can mint Account API tokens.
-- GitHub Pro for private-repository environment secrets. Public works on Free.
+- GitHub account with permission to create repositories, environments and
+  Actions secrets. Setup verifies this when writing secrets; it never falls
+  back to repository secrets or makes a private project public.
 
 ## Create locally
 

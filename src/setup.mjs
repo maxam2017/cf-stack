@@ -91,6 +91,7 @@ export async function setupProject(options, dependencies = {}) {
       bucket: plan.bucket, visibility: plan.visibility, steps: {}, tokens: {},
     };
     journal.auth = { method: bootstrapToken ? "bootstrap-token" : "oauth" };
+    let repoDescription;
     const save = () => atomicJson(file, journal);
     const step = async (name, operation) => {
       progress(name);
@@ -164,9 +165,9 @@ export async function setupProject(options, dependencies = {}) {
       requireValue(major === 1 && minor >= 10, "Terraform >=1.10 and <2 is required");
       const user = await ghJson(["api", "user"]);
       requireValue(plan.repo.split("/")[0].toLowerCase() === user.login?.toLowerCase(), "V1 supports your authenticated personal GitHub account, not organization repositories.");
-      if (plan.visibility === "private" && !["pro", "business", "enterprise"].includes(user.plan?.name?.toLowerCase())) {
-        throw new StackError("ENVIRONMENT_UNAVAILABLE", "Private repositories require GitHub Pro for production environment secrets. Verify your plan or explicitly create a public project. No fallback to repository secrets.", { exitCode: 4, guide: "setup" });
-      }
+      // Environment-secret availability is decided by the repository/plan at
+      // write time. gh tokens without the `user` scope do not report `plan`,
+      // so inferring support from it would reject working repositories.
       const groups = resultArray(await cf(["accounts", "tokens", "permission-groups", "list"]));
       resolvePermissions(groups, [...plan.permissions, "Workers R2 Storage Bucket Item Write"]);
       journal.permissionGroups = groups.filter((group) => [...plan.permissions, "Workers R2 Storage Bucket Item Write"].includes(group.name))
@@ -183,14 +184,18 @@ export async function setupProject(options, dependencies = {}) {
     await step("repository", async () => {
       const existing = await exec("gh", ["api", repoEndpoint], { cwd: root, allowFailure: true });
       const marker = `cf-stack:${manifest.project.id}`;
+      const ownsDescription = (description) =>
+        typeof description === "string" && (description === marker || description.startsWith(`${marker} `));
       if (existing.code === 0) {
         const repo = parseResponse(existing.stdout);
-        if (repo.description !== marker || repo.private !== (plan.visibility === "private")) {
+        if (!ownsDescription(repo.description) || repo.private !== (plan.visibility === "private")) {
           throw new StackError("RESOURCE_EXISTS", "GitHub repository exists without this project's ownership marker or has different visibility. Nothing was adopted.", { exitCode: 3 });
         }
+        repoDescription = repo.description;
       } else {
         if (!/\b404\b/.test(existing.stderr)) throw new StackError("GITHUB_ACCESS_FAILED", "Cannot inspect GitHub repository. Fix authentication/network access before retrying.", { exitCode: 4, retryable: true });
         await gh(["repo", "create", plan.repo, `--${plan.visibility}`, "--description", marker]);
+        repoDescription = marker;
       }
     });
     await withProductionLease({
@@ -207,7 +212,7 @@ export async function setupProject(options, dependencies = {}) {
             throw new StackError("ENVIRONMENT_POLICY_CONFLICT", "Existing production branch policy differs. Review it manually; existing protection rules are not overwritten.", { exitCode: 3 });
           }
         } else {
-          if (!/\b404\b/.test(existing.stderr)) throw new StackError("ENVIRONMENT_UNAVAILABLE", "Cannot inspect production environment. Check your GitHub plan and permissions.", { exitCode: 4, guide: "setup" });
+          if (!/\b404\b/.test(existing.stderr)) throw new StackError("ENVIRONMENT_UNAVAILABLE", "Cannot inspect the production environment. Check repository access and whether environment secrets are available for this repository.", { exitCode: 4, guide: "setup" });
           await assertLease();
           await ghJson(["api", "--method", "PUT", envEndpoint, "--input", "-"], JSON.stringify({
             deployment_branch_policy: { protected_branches: false, custom_branch_policies: true },
@@ -256,7 +261,14 @@ export async function setupProject(options, dependencies = {}) {
 
       const upload = async (name, value) => {
         await assertLease();
-        return gh(["secret", "set", name, "--repo", plan.repo, "--env", "production"], value);
+        const result = await exec("gh", ["secret", "set", name, "--repo", plan.repo, "--env", "production"], { cwd: root, input: value, allowFailure: true });
+        if (result.code !== 0) {
+          if (/\b403\b|\b404\b|forbidden|not found/i.test(result.stderr)) {
+            throw new StackError("ENVIRONMENT_UNAVAILABLE", "GitHub rejected a production environment secret. This repository may not support environment secrets on its plan/visibility, or gh lacks admin access. No fallback to repository secrets; nothing was overwritten.", { exitCode: 4, guide: "setup" });
+          }
+          throw new StackError("GITHUB_SECRET_UPLOAD_FAILED", "GitHub could not store a production environment secret. Check gh authentication and retry; the value was not logged.", { exitCode: 5, retryable: true, details: { tool: "gh", exitCode: result.code } });
+        }
+        return result.stdout;
       };
       const revoke = async (id) => {
         const tokens = await listTokens();
@@ -398,6 +410,20 @@ export async function setupProject(options, dependencies = {}) {
         const body = await health.json();
         if (!health.ok || body.ok !== true || body.projectId !== manifest.project.id || body.revision !== sha) {
           throw new StackError("SMOKE_TEST_FAILED", "Workflow finished, but the expected project/revision is not healthy. Inspect the existing deployment; do not recreate data.", { exitCode: 5, retryable: true });
+        }
+        // Publish the first verified deployment URL without replacing the
+        // ownership marker or any user-written description text.
+        const description = repoDescription ?? `cf-stack:${manifest.project.id}`;
+        if (!description.includes(journal.url)) {
+          const updated = `${description} | ${journal.url}`;
+          const edited = await exec("gh", ["repo", "edit", plan.repo, "--description", updated], { cwd: root, allowFailure: true });
+          if (edited.code !== 0) {
+            throw new StackError("DESCRIPTION_UPDATE_FAILED", "Deployment verification succeeded, but GitHub did not accept the repository description update. The Worker and resources were retained; rerun setup to retry the metadata update.", {
+              exitCode: 5, retryable: true,
+              details: { url: journal.url, workflowUrl: workflow.url, runId: workflow.databaseId, tool: "gh", exitCode: edited.code },
+            });
+          }
+          repoDescription = updated;
         }
       });
     }

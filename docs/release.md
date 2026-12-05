@@ -28,7 +28,10 @@ Do not reuse production secrets to make tests convenient.
   account-owned tokens with selected service permissions.
 - Derived bucket-scoped R2 credentials can read/write state and lock objects.
 - A second real Terraform client cannot acquire an already-held backend lock.
-- Production environment secrets/variables and main branch restriction work.
+- Production environment secrets/variables and main branch restriction work,
+  including a private repository whose plan is not reported by `gh`.
+- After the first verified deployment, the repository description keeps the
+  ownership marker and contains the workers.dev URL without duplication.
 - `queue: max` is accepted by both workflows and a setup guard dispatches,
   holds, and cancels only its own nonce-identified run.
 - A deployment started during credential rotation waits instead of loading old
@@ -42,7 +45,8 @@ Do not reuse production secrets to make tests convenient.
 - Failure after bucket/token/secret creation resumes without duplicate resources.
 - Delete and both replacement orders fail automatic deployment.
 - The explicitly confirmed manual workflow permits only the reviewed run.
-- Public Free and private Pro GitHub cases are exercised.
+- Public Free and private repositories whose plan is not reported by `gh` are
+  exercised.
 - Retire test resources/tokens explicitly after retaining necessary evidence.
 
 ## Publish npm

@@ -168,8 +168,8 @@ export async function main(args, io = {}) {
     if (interactive) {
       name ??= await ask("text", { message: "Project name?", placeholder: "my-service" });
       visibility ??= await ask("select", { message: "GitHub repository visibility?", initialValue: "private", options: [
-        { value: "private", label: "Private", hint: "production environments require GitHub Pro" },
-        { value: "public", label: "Public", hint: "GitHub Free environments supported" },
+        { value: "private", label: "Private", hint: "repository and environment secrets stay private" },
+        { value: "public", label: "Public", hint: "repository contents are public" },
       ] });
       if (!resources) {
         const selected = await ask("multiselect", { message: "Which resources do you need?", required: false, options: [

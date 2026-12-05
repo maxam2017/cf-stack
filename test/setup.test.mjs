@@ -83,9 +83,20 @@ function cloud() {
         }]);
       }
       if (args[0] === "run") return json({});
-      if (args.join(" ") === "api user") return json({ login: "tester", plan: { name: state.plan ?? "pro" } });
-      if (args[0] === "repo") { state.repo = { description: args.at(-1), private: true }; return json({}); }
-      if (args[0] === "secret") { state.secrets[args[2]] = options.input; return json({}); }
+      if (args.join(" ") === "api user") return json({ login: "tester", ...(state.omitPlan ? {} : { plan: { name: state.plan ?? "pro" } }) });
+      if (args[0] === "repo") {
+        if (args[1] === "create") state.repo = { description: args.at(-1), private: !args.includes("--public") };
+        if (args[1] === "edit") {
+          if (state.repoEditFailure) return { code: 1, stdout: "", stderr: "HTTP 403 Forbidden" };
+          state.repo = { ...state.repo, description: args[args.indexOf("--description") + 1] };
+        }
+        return json({});
+      }
+      if (args[0] === "secret") {
+        if (state.secretFailure) return { code: 1, stdout: "", stderr: "HTTP 403 Forbidden" };
+        state.secrets[args[2]] = options.input;
+        return json({});
+      }
       if (args[0] === "variable") return json({});
       if (args[0] === "api" && args[1] === "--method") {
         const endpoint = args[3];
@@ -447,16 +458,26 @@ test("partial setup never overwrites an unrelated deployment secret", async (t) 
   await assert.rejects(setupProject(options(root), fake), { code: "SECRET_CONFLICT" });
   assert.equal(fake.state.secrets.CLOUDFLARE_API_TOKEN, "foreign-owned-secret");
 });
-test("private GitHub Free and foreign repositories fail before cloud allocation", async (t) => {
-  for (const kind of ["free", "foreign"]) {
-    const root = await fixture(t);
-    const fake = cloud();
-    if (kind === "free") fake.state.plan = "free";
-    else fake.state.repo = { description: "someone else", private: true };
-    await assert.rejects(setupProject(options(root), fake), { code: kind === "free" ? "ENVIRONMENT_UNAVAILABLE" : "RESOURCE_EXISTS" });
-    assert.equal(fake.state.bucket, null);
-    assert.equal(fake.state.createdTokens, 0);
-  }
+test("foreign repositories fail before cloud allocation; missing GitHub plan is not treated as unsupported", async (t) => {
+  const foreignRoot = await fixture(t);
+  const foreign = cloud();
+  foreign.state.repo = { description: "someone else", private: true };
+  await assert.rejects(setupProject(options(foreignRoot), foreign), { code: "RESOURCE_EXISTS" });
+  assert.equal(foreign.state.bucket, null);
+  assert.equal(foreign.state.createdTokens, 0);
+
+  const freeRoot = await fixture(t);
+  const free = cloud();
+  free.state.plan = "free";
+  free.state.healthProjectId = JSON.parse(await readFile(join(freeRoot, "resources.json"), "utf8")).project.id;
+  const result = await setupProject({ ...options(freeRoot), deploy: true }, free);
+  assert.equal(result.deployed, true);
+
+  const noPlanRoot = await fixture(t);
+  const noPlan = cloud();
+  noPlan.state.omitPlan = true;
+  await setupProject(options(noPlanRoot), noPlan);
+  assert.equal(noPlan.state.createdTokens, 2);
 });
 test("existing Worker is not overwritten and setup targets cannot be changed", async (t) => {
   const root = await fixture(t);
@@ -484,6 +505,34 @@ test("deployment tolerates a just-pushed workflow briefly returning 404", async 
   const result = await setupProject({ ...options(root), deploy: true }, fake);
   assert.equal(result.deployed, true);
   assert.equal(fake.state.runListFailures, 0);
+});
+test("successful deployment records the URL in the repository description without duplicating it", async (t) => {
+  const root = await fixture(t);
+  const fake = cloud();
+  const project = JSON.parse(await readFile(join(root, "resources.json"), "utf8")).project;
+  fake.state.healthProjectId = project.id;
+  await setupProject({ ...options(root), deploy: true }, fake);
+  const expected = `cf-stack:${project.id} | https://test-worker.test-subdomain.workers.dev`;
+  assert.equal(fake.state.repo.description, expected);
+  await setupProject({ ...options(root), deploy: true }, fake);
+  assert.equal(fake.state.repo.description, expected);
+});
+test("description update failure retains the deployment and is retryable", async (t) => {
+  const root = await fixture(t);
+  const fake = cloud();
+  fake.state.healthProjectId = JSON.parse(await readFile(join(root, "resources.json"), "utf8")).project.id;
+  fake.state.repoEditFailure = true;
+  await assert.rejects(setupProject({ ...options(root), deploy: true }, fake), {
+    code: "DESCRIPTION_UPDATE_FAILED",
+    retryable: true,
+  });
+  assert.equal(fake.state.secrets.CLOUDFLARE_API_TOKEN !== undefined, true);
+});
+test("environment secret denial maps to an actionable environment error", async (t) => {
+  const root = await fixture(t);
+  const fake = cloud();
+  fake.state.secretFailure = true;
+  await assert.rejects(setupProject(options(root), fake), { code: "ENVIRONMENT_UNAVAILABLE" });
 });
 test("existing dirty repository is never auto-committed or pushed", async (t) => {
   const root = await fixture(t);

@@ -15,7 +15,8 @@ into issue reports.
 | `TOKEN_PROVISIONING_REQUIRED` | Cloudflare denied account-token provisioning. Check `account_api_tokens:create` with `cf auth whoami --json`, or create an Account API token with Account API Tokens: Edit and set `CF_STACK_BOOTSTRAP_TOKEN` |
 | `BOOTSTRAP_TOKEN_INSUFFICIENT` | Grant the bootstrap token Account API Tokens: Edit and every permission being provisioned |
 | `MISSING_PERMISSION` | The permission group is not exposed to this credential; verify the account role/scopes or bootstrap token. Non-selectable baseline groups such as Account Settings Read are accepted when token creation allows them |
-| `ENVIRONMENT_UNAVAILABLE` | Check GitHub plan and authenticated account |
+| `ENVIRONMENT_UNAVAILABLE` | GitHub rejected the production environment or its secrets. Check repository visibility/plan support and gh admin access; setup never falls back to repository secrets |
+| `GITHUB_SECRET_UPLOAD_FAILED` | GitHub could not store a production environment secret; check gh authentication and retry |
 | `RESOURCE_EXISTS` | Inspect ownership; choose another project name, do not force adoption |
 | `SETUP_TARGET_CHANGED` | Restore the original identity/targets or create a separate project |
 | `SECRET_CONFLICT` | Review manually provisioned credentials; no silent overwrite |
@@ -33,6 +34,7 @@ into issue reports.
 | `PRODUCTION_GUARD_UNAVAILABLE` / `_IDENTITY_MISMATCH` | Fix Actions/Contents access; never bypass the mutex or cancel a mismatched run |
 | `DESTRUCTIVE_CHANGE` | Read the dedicated destructive-change guide |
 | `DEPLOYMENT_FAILED` | Open `workflowUrl` and fix the failed step (code, migration or account plan limit); resources are retained, then rerun setup |
+| `DESCRIPTION_UPDATE_FAILED` | Deployment succeeded but the repository description could not be updated; fix gh admin access and rerun setup |
 | `SMOKE_TEST_FAILED` | Inspect the published revision, DNS and runtime logs; retain data |
 
 ## Setup stopped halfway

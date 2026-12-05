@@ -2,7 +2,7 @@
 
 ## What setup does
 
-1. Checks pinned cf, Terraform, personal GitHub account/plan and permissions.
+1. Checks pinned cf, Terraform, personal GitHub account and permissions.
 2. Creates an owned repository with a `cf-stack:<project UUID>` description.
    Existing main branches then acquire a production coordination guard.
 3. Configures production to allow only main, preserving existing protection rules.
@@ -11,7 +11,8 @@
 6. Verifies R2 read/write and conditional-create behavior.
 7. Writes environment secrets through gh stdin and nonsecret environment variables.
 8. Only with `--deploy`: initializes an initial commit if needed, pushes main,
-   watches the workflow and verifies project identity/revision at `/health`.
+   waits for the workflow, verifies project identity/revision at `/health`, then
+   appends the verified URL to the repository description.
 
 State bucket, Workers subdomain and API token provisioning are bootstrap
 concerns, outside the application's self-referential Terraform state.
@@ -55,12 +56,17 @@ Its authentication needs repository creation/settings, Actions secrets, and
 workflow push access. With HTTPS pushes, configure `gh auth setup-git` yourself
 if your normal Git credential helper is not already configured.
 
-Private projects require Pro. If GitHub does not report a supported plan, setup
-fails before provisioning Cloudflare resources; it never makes a repo public
-or silently uses less-protected repository secrets.
+Repository visibility is not used to infer plan support. Setup writes and
+verifies environment secrets against the actual repository. If GitHub rejects
+them (for example a plan/visibility limit) setup stops with
+`ENVIRONMENT_UNAVAILABLE` before Cloudflare resources are provisioned. It never
+makes a private repository public or falls back to repository secrets.
 
 The ownership marker is intentional: do not change it while setup may need
-to resume. A foreign existing repo, Worker or state bucket is a conflict.
+to resume. Setup accepts the marker followed by a description suffix. After
+the first verified deployment it appends the workers.dev URL to the repository
+description, preserving existing text and not duplicating the URL. A foreign
+existing repo, Worker or state bucket is a conflict.
 
 ## Environment configuration
 

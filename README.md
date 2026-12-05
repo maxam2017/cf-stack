@@ -51,8 +51,8 @@ arguments or results. See [agent documentation](docs/agents.md).
 ## Develop
 
 Node 22.23+ / supported newer LTS, npm, Git. Generated deployment also needs
-Terraform >=1.10 <2, gh, an initialized Cloudflare account and Pro for private
-GitHub production environments.
+Terraform >=1.10 <2, gh, an initialized Cloudflare account and a GitHub account
+that can create repositories, environments and Actions secrets.
 
 ```sh
 npm test
