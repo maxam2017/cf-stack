@@ -18,7 +18,7 @@
 npx cf-stack create
 ```
 
-可使用頁面上的套件管理工具切換，查看 pnpm、Yarn 或 Bun 的啟動方式。
+可使用各指令區塊上的分頁，查看 pnpm、Yarn 或 Bun 的啟動方式。
 Yarn 範例使用現代版本的 `yarn dlx`，不適用 Yarn Classic。
 產生的專案仍須執行 `npm install`，因為 setup 與 CI 依賴 `package-lock.json`。
 切換不會改寫 npm 安裝或 registry 管理指令。
@@ -43,20 +43,16 @@ npm run dev
 
 ```sh
 gh auth login --scopes workflow
-
-# 建議使用具備 Account API Tokens: Edit 的 Account API token
-export CF_STACK_BOOTSTRAP_TOKEN=...
+npx cf auth login --use-keyring
 ```
 
-cf OAuth 不一定支援建立 Account API token。
-可在 **Manage account → Account API tokens** 建立初始設定用的 token，
-授予 Account API Tokens: Edit、Account Settings Read 及所選 Worker/KV/D1/R2
-需要的權限。也可使用 `CLOUDFLARE_API_TOKEN` 作為備用環境變數。
-此 token 只供本機 setup 使用，不會儲存或上傳。不再需要輪替憑證時，請撤銷它。
+完成瀏覽器授權後，直接繼續下方的 setup。
+`--use-keyring` 將 cf 登入憑證存放在系統 keychain。
+不會沿用既有的 Wrangler 登入。
 
-若使用 `npx cf auth login --use-keyring`，
-須確認 `cf auth whoami --json` 包含 `account_api_tokens:create`。
-Setup 建立的 token 不能超過初始憑證的權限；不會沿用既有的 Wrangler 登入。
+若 setup 回報缺少建立帳號 token 的權限，
+再依[Cloudflare 授權](setup.md)使用手動 Account API token 備案。
+不需要在嘗試 OAuth 前先建立 token。
 
 ## 預覽並執行設定
 

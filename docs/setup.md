@@ -24,9 +24,23 @@ the plan, then rerun setup. Existing resources and credentials are retained.
 
 ## Authorization
 
-Account API token creation needs **Account API Tokens: Edit**. Current cf OAuth
-logins may not grant `account_api_tokens:create`, so use an explicit bootstrap
-token:
+Start with cf OAuth:
+
+```sh
+npx cf auth login --use-keyring
+```
+
+Complete the browser authorization, then run setup. This path has been verified
+in a live setup. `--use-keyring` controls credential storage, not permissions.
+
+If setup reports missing account-token creation permissions, inspect the grant
+with `npx cf auth whoami --json`; setup needs `account_api_tokens:create`.
+If the grant lacks that permission, use a manual bootstrap token instead.
+
+### Manual token fallback
+
+Creating Account API tokens requires **Account API Tokens: Edit**.
+To provide an explicit bootstrap token:
 
 1. In **Manage account → Account API tokens**, create an Account API token with:
    - Account API Tokens: Edit
@@ -41,10 +55,10 @@ token:
 3. Add an expiry or IP restriction where practical. Setup passes the value only
    to cf subprocesses and never writes or returns it.
 
-A Global API key is refused. `cf auth login --use-keyring` remains supported when
-your OAuth grant includes `account_api_tokens:create`; verify with
-`cf auth whoami --json`. The bootstrap credential cannot grant permissions it
-does not hold, so a missing child permission fails with `MISSING_PERMISSION`.
+A Global API key is refused. The bootstrap credential cannot grant permissions
+it does not hold, so a missing child permission fails with `MISSING_PERMISSION`.
+Explicit `CF_STACK_BOOTSTRAP_TOKEN` or `CLOUDFLARE_API_TOKEN` values take precedence
+over OAuth; unset them if you intend to use the cf login instead.
 
 Revoke the bootstrap token after setup if you do not need it for later
 `cf-stack add` + setup credential rotations.

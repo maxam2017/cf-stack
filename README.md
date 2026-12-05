@@ -2,6 +2,8 @@
 
 English · [繁體中文](README.zh-TW.md)
 
+[npm](https://www.npmjs.com/package/cf-stack) · [Documentation](https://maxam2017.github.io/cf-stack/)
+
 A CLI for creating TypeScript Cloudflare Workers projects with Terraform
 and GitHub Actions.
 

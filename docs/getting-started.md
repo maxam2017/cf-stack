@@ -18,7 +18,7 @@
 npx cf-stack create
 ```
 
-Use the package manager selector to view pnpm, Yarn or Bun launcher commands.
+Use the tabs on each command block to view pnpm, Yarn or Bun launcher commands.
 Yarn examples use modern Yarn (`yarn dlx`), not Yarn Classic.
 Generated projects still require `npm install`: setup and CI depend on
 `package-lock.json`. The selector leaves npm installation and registry
@@ -45,22 +45,16 @@ Inside the generated project:
 
 ```sh
 gh auth login --scopes workflow
-
-# Recommended: an Account API token with Account API Tokens: Edit
-export CF_STACK_BOOTSTRAP_TOKEN=...
+npx cf auth login --use-keyring
 ```
 
-Account API token creation is not reliably available through cf OAuth. Create
-the bootstrap token in **Manage account → Account API tokens** with Account API
-Tokens: Edit, Account Settings Read and the selected Worker/KV/D1/R2 permissions.
-`CLOUDFLARE_API_TOKEN` works as a fallback. The token is used only for local
-setup, never stored or uploaded. Revoke it when you no longer need credential
-rotations.
+Complete the browser authorization, then continue to setup below.
+`--use-keyring` stores the cf login in your system keychain.
+An existing Wrangler login is not reused.
 
-Alternatively, `npx cf auth login --use-keyring` works only if
-`cf auth whoami --json` shows `account_api_tokens:create`. Tokens created by
-setup cannot exceed the bootstrap credential's permissions. An existing Wrangler
-login is not reused.
+If setup reports missing account-token creation permissions, see
+[Cloudflare authorization](setup.md) for the manual Account API token fallback.
+You do not need to create a token manually before trying OAuth.
 
 ## Preview and set up
 

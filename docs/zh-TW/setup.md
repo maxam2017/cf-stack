@@ -23,9 +23,24 @@ Cron 觸發器計入帳號方案限制。Workers Free 每個帳號最多五個�
 
 ## Cloudflare 授權
 
+先使用 cf OAuth：
+
+```sh
+npx cf auth login --use-keyring
+```
+
+完成瀏覽器授權後，直接執行 setup。此路徑已在實際環境驗證。
+`--use-keyring` 控制憑證儲存方式，不會增加權限。
+
+若 setup 回報缺少建立帳號 token 的權限，
+可用 `npx cf auth whoami --json` 檢查授權；
+setup 需要 `account_api_tokens:create`。
+若授權不含此權限，再使用手動 token 備案。
+
+### 手動 token 備案
+
 建立 Account API token 需要 **Account API Tokens: Edit**。
-cf OAuth 登入不一定包含 `account_api_tokens:create`，
-可使用明確提供的初始設定 token：
+可明確提供初始設定 token：
 
 1. 在 **Manage account → Account API tokens** 建立 Account API token，授予：
    - Account API Tokens: Edit
@@ -40,9 +55,9 @@ cf OAuth 登入不一定包含 `account_api_tokens:create`，
 3. 可行時設定到期時間或 IP 限制。Setup 只將值傳給 cf 子程序，不寫入或回傳。
 
 不接受 Global API key。
-若 OAuth 授權包含 `account_api_tokens:create`，仍可使用
-`cf auth login --use-keyring`，並以 `cf auth whoami --json` 驗證。
 初始憑證不能授予自己沒有的權限，缺少子權限時會回傳 `MISSING_PERMISSION`。
+明確設定的 `CF_STACK_BOOTSTRAP_TOKEN` 或 `CLOUDFLARE_API_TOKEN`
+優先於 OAuth；若要改用 cf 登入，請先取消這些環境變數。
 
 若後續不需要 `cf-stack add` 加上 setup 輪替憑證，可在完成後撤銷初始 token。
 

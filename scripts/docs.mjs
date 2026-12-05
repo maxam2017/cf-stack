@@ -1,5 +1,5 @@
 import MarkdownIt from "markdown-it";
-import { readFile, writeFile, mkdir, stat } from "node:fs/promises";
+import { readFile, writeFile, mkdir, stat, cp } from "node:fs/promises";
 import { createServer } from "node:http";
 import { resolve, join, extname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -24,6 +24,8 @@ const locales = [
     titles: pages.map(([, title]) => title),
     description: "Documentation for cf-stack, a CLI for creating TypeScript Cloudflare Workers projects with Terraform and GitHub Actions.",
     navigation: "Documentation", versionLabel: "Documentation", managerLabel: "Package manager",
+    copy: "Copy", copied: "Copied", copyFailed: "Copy failed. Select the code and copy it manually.",
+    onThisPage: "On this page", skip: "Skip to content",
     footer: (version) => `Documentation for cf-stack ${version}.`,
   },
   {
@@ -32,39 +34,37 @@ const locales = [
       "正式環境協調", "Terraform 狀態", "破壞性變更", "疑難排解", "安全與費用", "發佈檢查清單"],
     description: "cf-stack 使用文件：透過 CLI 建立 TypeScript Cloudflare Workers 專案，使用 Terraform 管理資源並以 GitHub Actions 部署。",
     navigation: "文件導覽", versionLabel: "使用文件", managerLabel: "套件管理工具",
+    copy: "複製", copied: "已複製", copyFailed: "無法複製，請選取程式碼後手動複製。",
+    onThisPage: "本頁內容", skip: "跳至主要內容",
     footer: (version) => `cf-stack ${version} 使用文件。`,
   },
 ];
 const md = new MarkdownIt({ html: false, linkify: true });
 const escape = (text) => md.utils.escapeHtml(text);
+md.renderer.rules.heading_close = (tokens, index, options, env, renderer) => {
+  const anchor = tokens[index].meta?.anchor;
+  return (anchor ? `<a class="heading-anchor" href="#${encodeURIComponent(anchor)}" aria-label="${escape(tokens[index].meta.text)}">#</a>` : "") +
+    renderer.renderToken(tokens, index, options);
+};
 const defaultFence = md.renderer.rules.fence.bind(md.renderer.rules);
 md.renderer.rules.fence = (tokens, index, options, env, renderer) => {
   const token = tokens[index];
-  if (token.info.trim() !== "sh" ||
-      convertCommands(token.content, "pnpm") === token.content) {
-    return defaultFence(tokens, index, options, env, renderer);
-  }
-  return `<div class="command-examples">${packageManagers.map((manager) =>
+  const locale = env.locale;
+  const hasAlternatives = token.info.trim() === "sh" &&
+    convertCommands(token.content, "pnpm") !== token.content;
+  const tabs = hasAlternatives
+    ? `<div class="package-managers" role="group" aria-label="${locale.managerLabel}">${packageManagers.map((manager) =>
+      `<button type="button" data-select-manager="${manager}" aria-pressed="${manager === "npm"}">${manager === "yarn" ? "Yarn" : manager === "bun" ? "Bun" : manager}</button>`
+    ).join("")}</div>`
+    : `<span class="code-language">${escape(token.info.trim().split(/\s+/)[0])}</span>`;
+  const code = hasAlternatives ? packageManagers.map((manager) =>
     `<pre data-package-manager="${manager}"${manager === "npm" ? "" : " hidden"}><code class="language-sh">${escape(convertCommands(token.content, manager))}</code></pre>`
-  ).join("")}</div>\n`;
+  ).join("") : defaultFence(tokens, index, options, env, renderer);
+  const copyIcon = `<svg class="copy-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg>`;
+  const checkIcon = `<svg class="check-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5 12 4 4L19 6"/></svg>`;
+  return `<div class="code-block"><div class="code-toolbar">${tabs}<button type="button" class="copy-code" aria-label="${locale.copy}" title="${locale.copy}" data-copy-state="idle" data-copy-code data-copy-label="${locale.copy}" data-copied-label="${locale.copied}" data-copy-failed="${locale.copyFailed}" disabled>${copyIcon}${checkIcon}</button></div>${code}<div class="copy-status" role="status" aria-live="polite" data-copy-status></div></div>\n`;
 };
-const css = `
-:root{color-scheme:light dark;--bg:#fbfaf7;--panel:#fff;--ink:#202b29;--muted:#60706b;--line:#dce3dc;--accent:#126448;--code:#eef2ec}
-@media(prefers-color-scheme:dark){:root{--bg:#121a17;--panel:#19231e;--ink:#e5eee7;--muted:#a1b5a9;--line:#34443a;--accent:#8cdbad;--code:#223128}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 system-ui,-apple-system,sans-serif}
-a{color:var(--accent);text-underline-offset:3px}header{padding:20px 32px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:20px}
-.brand{font:700 23px ui-monospace,monospace;text-decoration:none;color:var(--ink)}.brand span{color:var(--accent)}.version{font-size:13px;color:var(--muted)}.header-tools{display:flex;align-items:center;flex-wrap:wrap;gap:16px}.languages{display:flex;gap:12px;font-size:13px}.languages [aria-current]{font-weight:650}
-.package-managers{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 24px;font-size:13px;color:var(--muted)}.package-managers button{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:4px 10px;cursor:pointer}.package-managers button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);font-weight:650}.package-managers button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.layout{display:grid;grid-template-columns:240px minmax(0,800px);gap:48px;max-width:1180px;margin:auto;padding:40px 28px}
-nav{display:flex;flex-direction:column;gap:5px}nav a{padding:7px 12px;text-decoration:none;color:var(--muted);border-radius:6px;font-size:14px}nav a[aria-current]{background:var(--code);color:var(--accent);font-weight:650}
-article{min-width:0}h1{font-size:38px;line-height:1.2;letter-spacing:-1.3px;margin:0 0 26px}h2{font-size:24px;margin-top:40px;letter-spacing:-.5px}h3{font-size:18px;margin-top:28px}
-pre{overflow:auto;background:var(--code);padding:20px;border:1px solid var(--line);border-radius:10px;font-size:13px;line-height:1.65}
-code{font-family:ui-monospace,SFMono-Regular,monospace}p code,li code,td code{background:var(--code);padding:2px 5px;border-radius:4px;font-size:.88em}
-blockquote{margin:24px 0;padding:4px 20px;border-left:3px solid var(--accent);background:var(--code);color:var(--muted)}
-table{width:100%;border-collapse:collapse;font-size:14px;display:block;overflow:auto}th,td{text-align:left;border-bottom:1px solid var(--line);padding:10px 14px}
-footer{margin-top:48px;padding-top:20px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}ul,ol{padding-left:24px}li{margin:5px 0}
-@media(max-width:760px){header{padding:16px 20px}.layout{grid-template-columns:1fr;gap:28px;padding:24px 20px}nav{flex-direction:row;flex-wrap:wrap;gap:2px}nav a{padding:5px 9px;font-size:12px}h1{font-size:30px}}
-`;
+const css = await readFile(join(root, "scripts/docs.css"), "utf8");
 await mkdir(output, { recursive: true });
 const clientScript = await readFile(join(root, "scripts/docs-client.js"), "utf8");
 for (const versionPrefix of ["", `v${version}/`]) {
@@ -73,20 +73,39 @@ for (const versionPrefix of ["", `v${version}/`]) {
     await mkdir(join(output, prefix), { recursive: true });
     await writeFile(join(output, prefix, "style.css"), css);
     await writeFile(join(output, prefix, "docs.js"), clientScript);
+    await cp(join(root, "scripts/fonts"), join(output, prefix, "fonts"), { recursive: true });
     const pageBase = base + prefix;
     for (const [pageIndex, [slug]] of pages.entries()) {
       const title = locale.titles[pageIndex];
       const text = await readFile(join(source, locale.prefix, `${slug}.md`), "utf8");
-      const content = md.render(text).replaceAll(/href="([^"]+)\.md(#[^"]*)?"/g, 'href="$1.html$2"');
+      const env = { locale };
+      const tokens = md.parse(text, env);
+      const headings = [];
+      const usedIds = new Set(["main-content"]);
+      for (const [index, token] of tokens.entries()) {
+        if (token.type !== "heading_open" || !["h2", "h3"].includes(token.tag)) continue;
+        const inline = tokens[index + 1];
+        const text = inline.children.filter((child) => child.type !== "html_inline")
+          .map((child) => child.content).join("");
+        const slug = text.toLowerCase().replace(/[^\p{Letter}\p{Number}]+/gu, "-").replace(/^-|-$/g, "") || "section";
+        let id = slug;
+        let suffix = 2;
+        while (usedIds.has(id)) id = `${slug}-${suffix++}`;
+        usedIds.add(id);
+        token.attrSet("id", id);
+        tokens[index + 2].meta = { anchor: id, text };
+        headings.push({ id, text, level: token.tag });
+      }
+      const content = md.renderer.render(tokens, md.options, env).replaceAll(/href="([^"]+)\.md(#[^"]*)?"/g, 'href="$1.html$2"');
       const nav = pages.map(([id], index) => `<a href="${pageBase}${id === "index" ? "" : `${id}.html`}"${id === slug ? ' aria-current="page"' : ""}>${escape(locale.titles[index])}</a>`).join("");
       const languages = locales.map((target) => `<a lang="${target.lang}" hreflang="${target.lang}" href="${base}${versionPrefix}${target.prefix}${slug === "index" ? "" : `${slug}.html`}"${target.lang === locale.lang ? ' aria-current="true"' : ""}>${target.label}</a>`).join("");
-      const managerSelector = `<div class="package-managers" role="group" aria-label="${locale.managerLabel}"><span>${locale.managerLabel}</span>${packageManagers.map((manager) => `<button type="button" data-select-manager="${manager}" aria-pressed="${manager === "npm"}">${manager === "yarn" ? "Yarn" : manager === "bun" ? "Bun" : manager}</button>`).join("")}</div>`;
+      const toc = headings.length ? `<aside class="toc" aria-label="${locale.onThisPage}"><p class="toc-label">${locale.onThisPage}</p><nav>${headings.map((heading) => `<a href="#${encodeURIComponent(heading.id)}"${heading.level === "h3" ? ' class="toc-subheading"' : ""}>${escape(heading.text)}</a>`).join("")}</nav></aside>` : "";
       await writeFile(join(output, prefix, `${slug}.html`), `<!doctype html>
 <html lang="${locale.lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="${escape(locale.description)}">
 <title>${escape(title)} · cf-stack</title><link rel="stylesheet" href="${pageBase}style.css"><script src="${pageBase}docs.js" defer></script></head>
-<body><header><a class="brand" href="${pageBase}">cf<span>-stack</span></a><div class="header-tools"><span class="version">${locale.versionLabel} · v${escape(version)}</span><div class="languages" role="group" aria-label="Language / 語言">${languages}</div></div></header>
-<div class="layout"><nav aria-label="${locale.navigation}">${nav}</nav><main>${managerSelector}<article>${content}<footer>${escape(locale.footer(version))}</footer></article></main></div></body></html>`);
+<body><a class="skip-link" href="#main-content">${locale.skip}</a><header class="site-header"><div class="brand-group"><a class="brand" href="${pageBase}">cf-stack</a><span class="version">${locale.versionLabel} · v${escape(version)}</span></div><div class="header-tools"><div class="languages" role="group" aria-label="Language / 語言">${languages}</div><a class="source-link" href="https://github.com/maxam2017/cf-stack">GitHub</a><a class="source-link" href="https://www.npmjs.com/package/cf-stack">npm</a></div></header>
+<div class="layout"><aside class="sidebar"><p class="sidebar-label">${locale.navigation}</p><nav aria-label="${locale.navigation}">${nav}</nav></aside><details class="mobile-nav"><summary>${locale.navigation}</summary><nav aria-label="${locale.navigation}">${nav}</nav></details><main id="main-content" tabindex="-1"><p class="breadcrumb"><a href="${pageBase}">cf-stack</a><span>/</span>${escape(title)}</p><article>${content}<footer>${escape(locale.footer(version))}</footer></article></main>${toc}</div></body></html>`);
     }
   }
 }
@@ -103,8 +122,9 @@ if (process.argv.includes("--serve")) {
       const file = resolve(output, path);
       if (!file.startsWith(output + "/") || !(await stat(file)).isFile()) throw new Error("not found");
       res.writeHead(200, {
-        "content-type": ({ ".css": "text/css", ".js": "text/javascript" }[extname(file)] ?? "text/html") + "; charset=utf-8",
-        "content-security-policy": "default-src 'none'; style-src 'self'; script-src 'self'; base-uri 'none'; frame-ancestors 'none'",
+        "content-type": extname(file) === ".woff2" ? "font/woff2" :
+          ({ ".css": "text/css", ".js": "text/javascript", ".txt": "text/plain", ".md": "text/plain" }[extname(file)] ?? "text/html") + "; charset=utf-8",
+        "content-security-policy": "default-src 'none'; style-src 'self'; script-src 'self'; font-src 'self'; base-uri 'none'; frame-ancestors 'none'",
         "x-content-type-options": "nosniff",
       });
       res.end(await readFile(file));

@@ -2,6 +2,8 @@
 
 [English](README.md) · 繁體中文
 
+[npm](https://www.npmjs.com/package/cf-stack) · [使用文件](https://maxam2017.github.io/cf-stack/zh-TW/)
+
 用來建立 TypeScript Cloudflare Workers 專案的 CLI，
 使用 Terraform 管理資源，並透過 GitHub Actions 部署。
 

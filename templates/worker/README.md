@@ -11,9 +11,12 @@ npx cf-stack setup
 ```
 
 `setup` can create remote resources and credentials: inspect its preview first.
-Account API token creation needs an Account API token with Account API Tokens:
-Edit exported as `CF_STACK_BOOTSTRAP_TOKEN` (or a qualifying cf OAuth login).
-The bootstrap token is used only locally and is never uploaded.
+Authenticate with `gh auth login --scopes workflow` and
+`npx cf auth login --use-keyring`, then run setup.
+If setup reports missing account-token creation permissions, use an Account API
+token with Account API Tokens: Edit and the required service permissions as
+`CF_STACK_BOOTSTRAP_TOKEN`. This fallback token is used only locally and is never
+uploaded.
 Commit `package-lock.json` and `terraform/.terraform.lock.hcl` after initialization.
 
 ## Add resources
