@@ -35,6 +35,8 @@ Do not reuse production secrets to make tests convenient.
   or half-replaced environment secrets; a queued guard does the same.
 - Empty-repository bootstrap refuses to proceed when main appears mid-setup.
 - A generated main push provisions KV/D1/R2 and publishes via `--no-provision`.
+- The account's Workers plan permits the requested cron triggers (Free is
+  limited to five per account); the failure path retains resources and resumes.
 - D1 migrations reach the expected database and local/remote IDs don't mix.
 - /health returns the expected project UUID and exact commit SHA.
 - Failure after bucket/token/secret creation resumes without duplicate resources.

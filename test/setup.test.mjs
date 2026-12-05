@@ -17,7 +17,7 @@ async function fixture(t) {
   return root;
 }
 function cloud() {
-  const state = { calls: [], repo: null, environment: null, policies: [], secrets: {}, tokens: [], bucket: null, createdTokens: 0, guardRuns: [] };
+  const state = { calls: [], repo: null, environment: null, policies: [], secrets: {}, tokens: [], bucket: null, createdTokens: 0, guardRuns: [], runListFailures: 0 };
   const json = (data) => ({ code: 0, stdout: JSON.stringify(data), stderr: "" });
   const missing = () => ({ code: 1, stdout: "", stderr: "HTTP 404 Not Found" });
   const observeGuards = () => {
@@ -72,10 +72,16 @@ function cloud() {
       if (args.slice(0, 3).join(" ") === "r2 buckets create") { state.bucket = { name: args[4], storage_class: "Standard" }; return json(state.bucket); }
     }
     if (command === "gh") {
-      if (args.slice(0, 2).join(" ") === "run list") return json([{
-        databaseId: 123, status: "completed", conclusion: "success",
-        url: "https://github.com/tester/test-worker/actions/runs/123", headSha: "a".repeat(40),
-      }]);
+      if (args.slice(0, 2).join(" ") === "run list") {
+        if (state.runListFailures > 0) {
+          state.runListFailures--;
+          return { code: 1, stdout: "", stderr: "HTTP 404 Not Found" };
+        }
+        return json([{
+          databaseId: 123, status: "completed", conclusion: "success",
+          url: "https://github.com/tester/test-worker/actions/runs/123", headSha: "a".repeat(40),
+        }]);
+      }
       if (args[0] === "run") return json({});
       if (args.join(" ") === "api user") return json({ login: "tester", plan: { name: state.plan ?? "pro" } });
       if (args[0] === "repo") { state.repo = { description: args.at(-1), private: true }; return json({}); }
@@ -469,6 +475,15 @@ test("explicit first deployment waits for the exact workflow revision and verifi
   assert.equal(result.deployment.runId, 123);
   assert.ok(fake.state.calls.some((call) => call.command === "git" && call.args[0] === "push"));
   assert.ok(fake.state.calls.some((call) => call.command === "gh" && call.args[1] === "watch" && call.args.includes("--exit-status")));
+});
+test("deployment tolerates a just-pushed workflow briefly returning 404", async (t) => {
+  const root = await fixture(t);
+  const fake = cloud();
+  fake.state.healthProjectId = JSON.parse(await readFile(join(root, "resources.json"), "utf8")).project.id;
+  fake.state.runListFailures = 2;
+  const result = await setupProject({ ...options(root), deploy: true }, fake);
+  assert.equal(result.deployed, true);
+  assert.equal(fake.state.runListFailures, 0);
 });
 test("existing dirty repository is never auto-committed or pushed", async (t) => {
   const root = await fixture(t);

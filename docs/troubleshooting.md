@@ -12,9 +12,9 @@ into issue reports.
 | `DEPENDENCIES_MISSING` / `LOCKFILE_MISSING` | Run npm install in the generated project |
 | `UNSUPPORTED_CF_VERSION` | Restore the pinned cf version/lockfile |
 | `AUTH_ENV_CONFLICT` | Unset the Global API key; use `CF_STACK_BOOTSTRAP_TOKEN` or cf OAuth |
-| `TOKEN_PROVISIONING_REQUIRED` | cf OAuth cannot create Account API tokens; create one with Account API Tokens: Edit and set `CF_STACK_BOOTSTRAP_TOKEN` |
+| `TOKEN_PROVISIONING_REQUIRED` | Cloudflare denied account-token provisioning. Check `account_api_tokens:create` with `cf auth whoami --json`, or create an Account API token with Account API Tokens: Edit and set `CF_STACK_BOOTSTRAP_TOKEN` |
 | `BOOTSTRAP_TOKEN_INSUFFICIENT` | Grant the bootstrap token Account API Tokens: Edit and every permission being provisioned |
-| `MISSING_PERMISSION` | Bootstrap credential cannot grant that permission; add it to the token or role |
+| `MISSING_PERMISSION` | The permission group is not exposed to this credential; verify the account role/scopes or bootstrap token. Non-selectable baseline groups such as Account Settings Read are accepted when token creation allows them |
 | `ENVIRONMENT_UNAVAILABLE` | Check GitHub plan and authenticated account |
 | `RESOURCE_EXISTS` | Inspect ownership; choose another project name, do not force adoption |
 | `SETUP_TARGET_CHANGED` | Restore the original identity/targets or create a separate project |
@@ -32,6 +32,7 @@ into issue reports.
 | `PRODUCTION_GUARD_RELEASE_FAILED` / `_RECOVERY_REQUIRED` | Do not push; verify the recorded run belongs to this setup before manual cancellation |
 | `PRODUCTION_GUARD_UNAVAILABLE` / `_IDENTITY_MISMATCH` | Fix Actions/Contents access; never bypass the mutex or cancel a mismatched run |
 | `DESTRUCTIVE_CHANGE` | Read the dedicated destructive-change guide |
+| `DEPLOYMENT_FAILED` | Open `workflowUrl` and fix the failed step (code, migration or account plan limit); resources are retained, then rerun setup |
 | `SMOKE_TEST_FAILED` | Inspect the published revision, DNS and runtime logs; retain data |
 
 ## Setup stopped halfway

@@ -362,20 +362,38 @@ export async function setupProject(options, dependencies = {}) {
         await save();
         await git(["push", "-u", "origin", "main"], { timeout: 120_000 });
         let workflow;
+        let listError;
         for (let attempt = 0; attempt < 40; attempt++) {
-          const runs = await ghJson(["run", "list", "--repo", plan.repo, "--workflow", "deploy.yml", "--commit", sha, "--json", "databaseId,status,conclusion,url,headSha"]);
-          workflow = runs.find((item) => item.headSha === sha);
-          if (workflow) break;
+          // GitHub can briefly 404 a workflow that was pushed moments ago.
+          const listed = await exec("gh", ["run", "list", "--repo", plan.repo, "--workflow", "deploy.yml", "--commit", sha, "--json", "databaseId,status,conclusion,url,headSha"], { cwd: root, allowFailure: true });
+          if (listed.code === 0) {
+            const runs = parseResponse(listed.stdout);
+            if (!Array.isArray(runs)) throw new StackError("INVALID_TOOL_RESPONSE", "Unexpected GitHub workflow-run listing response.", { exitCode: 5 });
+            workflow = runs.find((item) => item.headSha === sha);
+            if (workflow) break;
+          } else {
+            listError = listed;
+            const transient = /\b404\b|not found|could not resolve|workflow/i.test(listed.stderr);
+            if (!transient && attempt >= 4) {
+              throw new StackError("GITHUB_ACCESS_FAILED", "Cannot list Deploy workflow runs. Check GitHub authentication and Actions access, then rerun setup.", { exitCode: 4, retryable: true, details: { tool: "gh", exitCode: listed.code } });
+            }
+          }
           await (dependencies.delay ?? delay)(3_000);
         }
-        if (!workflow) throw new StackError("WORKFLOW_NOT_FOUND", "Push completed but the Deploy run was not found. Check Actions permissions; rerun setup to resume.", { exitCode: 5, retryable: true });
+        if (!workflow) throw new StackError("WORKFLOW_NOT_FOUND", "Push completed but the Deploy run was not found. Check Actions permissions; rerun setup to resume.", { exitCode: 5, retryable: true, ...(listError ? { details: { tool: "gh", exitCode: listError.code } } : {}) });
         journal.deployment.runId = workflow.databaseId;
         journal.deployment.runUrl = workflow.url;
         await save();
         if (workflow.status === "completed" && workflow.conclusion !== "success") {
           await gh(["run", "rerun", String(workflow.databaseId), "--repo", plan.repo, "--failed"]);
         }
-        await exec("gh", ["run", "watch", String(workflow.databaseId), "--repo", plan.repo, "--exit-status"], { cwd: root, timeout: 1_200_000 });
+        const watched = await exec("gh", ["run", "watch", String(workflow.databaseId), "--repo", plan.repo, "--exit-status"], { cwd: root, timeout: 1_200_000, allowFailure: true });
+        if (watched.code !== 0) {
+          throw new StackError("DEPLOYMENT_FAILED", "The Deploy workflow did not succeed. Inspect its logs; resources were retained and setup is resumable.", {
+            exitCode: 5, retryable: true,
+            details: { workflowUrl: workflow.url, runId: workflow.databaseId, tool: "gh", exitCode: watched.code },
+          });
+        }
         const health = await request(`${journal.url}/health`, { redirect: "error", signal: AbortSignal.timeout(15_000) });
         const body = await health.json();
         if (!health.ok || body.ok !== true || body.projectId !== manifest.project.id || body.revision !== sha) {

@@ -16,6 +16,11 @@
 State bucket, Workers subdomain and API token provisioning are bootstrap
 concerns, outside the application's self-referential Terraform state.
 
+Cron triggers count against account plan limits. Workers Free allows five cron
+triggers per account; a project whose `resources.json` adds more will publish
+the Worker but fail the trigger update. Remove entries from `crons` or upgrade
+the plan, then rerun setup. Existing resources and credentials are retained.
+
 ## Authorization
 
 Account API token creation needs **Account API Tokens: Edit**. Current cf OAuth
