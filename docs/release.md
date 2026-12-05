@@ -1,5 +1,16 @@
 # Release checklist
 
+## 0.2.1
+
+- Frontend and fullstack sample pages use the documentation theme: Inter and
+  JetBrains Mono, the documentation palette, light/dark color schemes, cards,
+  code blocks and status styling.
+- The templates self-host font files with their OFL licenses; template copying
+  preserves binary assets and generated projects still build without cf-stack.
+- `src/client/main.tsx` imports `src/client/style.css`; Vite processes plain
+  CSS and fingerprints fonts. No CSS framework is added.
+- Preserves the v0.2.0 and v0.1.0 documentation snapshots.
+
 ## 0.2.0
 
 - Adds `--template worker|backend|frontend|fullstack` and interactive selection.

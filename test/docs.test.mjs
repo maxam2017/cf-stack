@@ -27,6 +27,11 @@ test("docs build includes both languages, versioned links and package manager ex
   assert.match(archived, /Documentation · v0\.1\.0/);
   assert.doesNotMatch(archived, /--template|v0\.2\.0|templates\.html/);
   await access("docs/dist/v0.1.0/zh-TW/cli.html");
+  const previous = await readFile("docs/dist/v0.2.0/templates.html", "utf8");
+  assert.match(previous, /Documentation · v0\.2\.0/);
+  assert.match(previous, /<td>React \+ Vite \+ TypeScript<\/td>/);
+  assert.doesNotMatch(previous, /## Styling|src\/client\/style\.css/);
+  await access("docs/dist/v0.2.0/zh-TW/templates.html");
   const pages = (await readdir("docs")).filter((file) => file.endsWith(".md"));
   for (const versionPrefix of ["", `v${pkg.version}/`]) {
     for (const language of ["", "zh-TW/"]) {

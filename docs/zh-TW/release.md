@@ -1,5 +1,15 @@
 # 發佈檢查清單
 
+## 0.2.1
+
+- Frontend 與 fullstack 範例頁面改用文件網站主題：Inter、JetBrains Mono、
+  文件配色、亮暗色模式、卡片、程式碼區塊與狀態樣式。
+- 範本自行託管字型檔與 OFL 授權；範本複製會保留二進位檔，
+  產生的專案仍可在未安裝 cf-stack 的環境建置。
+- `src/client/main.tsx` 匯入 `src/client/style.css`；
+  Vite 處理純 CSS 並為字型產生雜湊檔名。未加入 CSS 框架。
+- 保留 v0.2.0 與 v0.1.0 文件快照。
+
 ## 0.2.0
 
 - 新增 `--template worker|backend|frontend|fullstack` 及互動選擇。

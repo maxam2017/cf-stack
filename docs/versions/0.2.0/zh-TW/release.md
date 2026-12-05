@@ -1,0 +1,106 @@
+# 發佈檢查清單
+
+## 0.2.0
+
+- 新增 `--template worker|backend|frontend|fullstack` 及互動選擇。
+- 以 `project.template` 記錄範本，schemaVersion 不變；
+  沒有此欄位的舊版專案仍為有效 worker。網頁範本保留 `ASSETS`。
+- 新增 Hono API、React SPA 靜態資源及同 origin 的 fullstack 路由。
+- 本機 smoke test 測試四種範本、模擬 KV/D1/R2、
+  Worker 重新載入、React HMR WebSocket 更新及正式建置的 SPA/API 路由。
+  這些是本機 runtime 測試，不是實際雲端整合測試。
+- 測試打包套件所產生的四種專案，不只測原始碼。
+- 保留 v0.1.0 文件快照。
+
+## 本機檢查
+
+```sh
+npm ci
+npm run check
+npm test
+npm run test:template
+npm run test:package
+npm run docs:build
+npm pack --dry-run
+```
+
+在獨立目錄產生四種包含 KV、D1、R2 與 Cron 的範本，安裝依賴並執行 npm 檢查，
+以及 Terraform `init -backend=false` 和 `validate`。也要驗證無資源的專案。
+
+Frontend／fullstack 須保留 `/health`，未知 API 回傳 JSON 404，
+頁面路徑回傳 SPA。Dev 與 production preview 都要檢查。
+
+測試 npm tarball，不只測原始碼：
+範本 `.github` 工作流程、隱藏檔、腳本、schema 及 CLI 執行檔都須包含在內。
+
+## 實際環境驗證
+
+已使用實際 Cloudflare 帳號與公開、私人 GitHub 儲存庫驗證 setup、
+部署、environment secrets 與儲存庫 metadata。
+Cron、遠端 D1 遷移、多用戶端後端鎖定競爭，
+以及部署與憑證輪替重疊的行為仍未完成實際驗證。
+本機測試使用模擬的雲端傳輸，不能取代以下檢查。
+
+使用可丟棄且已明確授權的帳號／儲存庫／資源，
+不要為了方便測試而沿用正式環境 secrets。
+
+- 具 Account API Tokens: Edit 的初始憑證可建立所選服務權限的帳號 token。
+- 儲存桶範圍的 R2 憑證可讀寫 state 與 lock 物件。
+- 第二個真正的 Terraform 用戶端無法取得已被持有的後端鎖定。
+- Production environment secrets、變數與 main 限制正常，
+  包括 `gh` 未回傳 plan 的私人儲存庫。
+- 首次部署驗證後，website 為 workers.dev URL，
+  description 為 `cf-stack-<project UUID>`。
+- 兩個工作流程都接受 `queue: max`，setup guard 可 dispatch、
+  hold，且只取消自己 nonce 識別的執行。
+- 憑證輪替期間觸發的部署與排隊的 guard 會等待，不會載入舊或替換到一半的 secrets。
+- 空儲存庫初始設定途中出現 main 時會拒絕繼續。
+- 產生專案的 main push 可建立 KV/D1/R2 並以 `--no-provision` 發佈。
+- 帳號方案允許所需 Cron 數量（Free 每帳號五個），失敗時保留資源且可續接。
+- D1 遷移套用至正確資料庫，本機與遠端 ID 不混用。
+- `/health` 回傳預期專案 UUID 與完整 commit SHA。
+- 儲存桶、token 或 secret 建立後失敗，可續接且不產生重複資源。
+- 自動部署拒絕刪除與兩種替換順序。
+- 手動確認的工作流程只允許已審查的執行。
+- 測試公開 Free 與未回傳 plan 的私人儲存庫。
+- 保留必要證據後，明確清理測試資源及 token。
+
+## 發佈 npm
+
+先確認 `cf-stack` 的所有權及名稱可用性，registry 404 不代表已保留名稱。
+發佈從 **Publish** 工作流程執行，不從 PR 或本機測試執行。
+可手動觸發或 push 相符的 `v<version>` tag。
+工作流程會驗證 tag 與 `package.json` 一致、測試 tarball，
+並跳過 registry 已有的版本。
+
+發佈使用 npm Trusted Publishing（OIDC），不使用 `NPM_TOKEN` secret。
+工作流程安裝 npm 12.2.3 並要求 `id-token: write`。
+新套件可先以本機 npm 登入建立 staged 版本：
+
+```sh
+npx --yes npm@12.2.3 stage publish --access public
+```
+
+Staging 會建立套件，但尚不能公開安裝。
+在 npm 設定 GitHub Actions Trusted Publisher：
+owner `maxam2017`、repository `cf-stack`、workflow `publish.yml`、
+environment 留空，並允許直接 `npm publish`。
+透過 npm 的人員 2FA 核准 staged 版本。
+待審版本會占用版本號，核准前不要再以直接發佈方式發佈同一版本。
+後續版本由 CI 透過 OIDC 發佈。
+
+原始碼儲存庫與 npm 套件目前均為公開。
+工作流程仍停用 provenance，因為它是在原始碼為私人時設定的。
+新的 Trusted Publisher 須在兩天內完成首次成功發佈。
+
+套件沒有 postinstall hook，產生的專案不依賴它。
+
+## 發佈文件
+
+靜態建置器產生 `docs/dist`，包含英文、繁體中文及版本快照。
+GitHub Pages 使用 Actions，執行 **Docs** 工作流程部署。
+預設路徑為 `/cf-stack/`，其他位置可用 `DOCS_BASE` 覆寫。
+
+文件位於 `https://maxam2017.github.io/cf-stack/`，
+繁體中文版位於 `/cf-stack/zh-TW/`。
+未來發佈應保留舊版本快照；儲存庫擁有者變更時，請更新套件及文件網址。
