@@ -1,16 +1,31 @@
 # cf-stack
 
-Interactive, agent-friendly Cloudflare Workers projects with Terraform and
-GitHub Actions. **Unofficial; not affiliated with Cloudflare.**
+English · [繁體中文](README.zh-TW.md)
+
+A CLI for creating TypeScript Cloudflare Workers projects with Terraform
+and GitHub Actions.
 
 ```sh
 npx cf-stack create
-npx cf-stack add d1 --binding DB
-npx cf-stack setup
 ```
 
-Published on npm. The documentation site is not deployed yet; these docs are
-the current reference. From this checkout you can also run:
+Other package managers:
+
+```sh
+pnpm dlx cf-stack create
+yarn dlx cf-stack create
+bunx cf-stack create
+```
+
+The Yarn examples require modern Yarn with `dlx` support.
+Generated projects use npm for dependency installation and CI; run
+`npm install` to create the required `package-lock.json`.
+After creating a project, use `cf-stack add` to add resources and
+`cf-stack setup` to configure cloud resources.
+
+Install with npm or run with `npx`. See the
+[documentation](https://maxam2017.github.io/cf-stack/).
+To run from a source checkout:
 
 ```sh
 npm install
@@ -18,11 +33,11 @@ node bin/cf-stack.js create my-service
 # Or npm link, then use cf-stack.
 ```
 
-## What you get
+## Generated project
 
-- Native TypeScript Worker and `/health`, local development and production.
+- TypeScript Worker with a `/health` endpoint, local development and production.
 - Optional KV, D1, application R2 and Cron via a shared `resources.json`.
-- Clear code bindings (`env.DB`) with inline conflict validation; separate,
+- Code bindings (`env.DB`) with conflict validation; separate,
   stable `{project}-{type}-{6-hex}` physical resource names.
 - Terraform provisioning, private per-project R2 state, lockfile backend.
 - `cf` bootstrap, version-pinned development and deployment.
@@ -31,7 +46,7 @@ node bin/cf-stack.js create my-service
 - Automatic D1 migrations, destructive Terraform plan guard, revision smoke test.
 - Resumable setup with nonsecret ownership/progress metadata.
 - Bootstrap via an explicit Account API token or a qualifying cf OAuth login.
-- Independent generated repos: no generator dependency at deploy time.
+- Generated projects can be developed and deployed without cf-stack installed.
 
 `create` writes local files, then offers remote setup. `add` always edits locally.
 `setup --yes` opts into remote changes; `--deploy` separately permits the initial
@@ -45,9 +60,11 @@ node bin/cf-stack.js create my-service --resource d1:DB \
   --non-interactive --json --dry-run
 ```
 
-Explicit inputs, offline preview, structured JSON, stable error codes, bounded
-operations, scope approval and recovery instructions. No secret values in
-arguments or results. See [agent documentation](docs/agents.md).
+Use `--non-interactive` to disable prompts, `--json` for structured results
+and error codes, and `--dry-run` to preview operations without changes.
+Setup requires explicit authorization for remote operations and records
+progress for retries. Secret values are not returned in results.
+See [agent documentation](docs/agents.md).
 
 ## Develop
 

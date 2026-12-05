@@ -19,7 +19,13 @@ Also verify an empty-resource project.
 Test the npm tarball, not just source checkout: template `.github` workflows,
 dotfiles, scripts, schema and CLI executable must be included.
 
-## Credentialed gates — not yet certified
+## Live verification checklist
+
+Setup, deployment, environment secrets and repository metadata have been
+verified with a live Cloudflare account and public and private GitHub
+repositories. Cron triggers, remote D1 migrations, concurrent backend lock
+contention and deployment/credential-rotation overlap remain unverified live.
+Local tests use mocked cloud transports and do not replace these checks.
 
 Use a disposable, explicitly approved account/repo/resource scope.
 Do not reuse production secrets to make tests convenient.
@@ -72,8 +78,9 @@ workflow `publish.yml`, no environment, and allow direct `npm publish`.
 Approve the staged version through npm with human 2FA. Pending staged versions
 reserve their version number, so do not dispatch a direct publish of that same
 version before approval. Subsequent versions publish from CI using OIDC.
-The source repository is private, so provenance is disabled; the npm package
-remains public. A newly configured trusted publisher must
+The source repository and npm package are public. The workflow currently
+disables provenance, as it was configured while the source repository was
+private. A newly configured trusted publisher must
 complete its first publish within two days.
 
 The package has no postinstall hook. Generated projects do not depend on it.
@@ -84,6 +91,6 @@ The static builder creates `docs/dist`, including a version snapshot.
 Configure GitHub Pages to use Actions and run the **Docs** workflow. The default
 base path is `/cf-stack/`; override `DOCS_BASE` for another location.
 
-`https://maxam2017.github.io/cf-stack/` is the intended default, not an already
-published site. Keep old version snapshots when deploying future releases and
+The documentation is published at `https://maxam2017.github.io/cf-stack/`.
+Keep old version snapshots when deploying future releases and
 update package/documentation URLs if the repository owner changes.

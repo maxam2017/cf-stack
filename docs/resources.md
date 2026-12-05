@@ -23,7 +23,7 @@ Use `add ... --name custom-name` to override a physical name. Six characters
 are not a uniqueness guarantee: collisions fail rather than adopting an
 existing resource. State buckets keep the separate, stable `tfstate` naming.
 
-## One resource inventory
+## Resource configuration
 
 ```json
 {

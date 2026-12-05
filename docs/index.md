@@ -1,18 +1,18 @@
-# Small project. Complete stack.
+# cf-stack documentation
 
-**cf-stack** gets a native TypeScript Worker from an empty directory to a
-Terraform-backed, GitHub-deployed service—without making your application
-depend on a scaffolding framework.
+cf-stack is a CLI for creating TypeScript Cloudflare Workers projects.
+Generated projects use Terraform to manage resources and GitHub Actions to
+deploy. They can be developed and deployed without cf-stack installed.
 
 ```sh
 npx cf-stack create
 ```
 
-Choose private/public visibility, KV, D1, application R2 and Cron interactively.
-Generate the project first; decide afterwards whether to configure cloud
-resources and perform the first deployment.
+The interactive setup asks for repository visibility and optional KV, D1, R2
+and Cron resources. `create` generates local files before offering remote
+setup and deployment. `add` modifies local files only.
 
-## Clear ownership
+## Project components
 
 | Component | Responsibility |
 | --- | --- |
@@ -25,21 +25,29 @@ resources and perform the first deployment.
 Each project has a private R2 state bucket and its own credentials. The bucket
 is bootstrapped outside the application's Terraform state.
 
-## Designed for humans and agents
+## CLI usage
 
-Use the wizard, or pass complete parameters with `--non-interactive --json`.
-Preview before approval; resume failures instead of rebuilding data.
+Run commands interactively, or supply all required parameters with
+`--non-interactive`. Use `--json` for structured output and `--dry-run` to
+preview changes without modifying local files or remote resources.
+Setup records completed steps so it can resume after a failure.
 
 - [Quick start](getting-started.md)
 - [Agent operating contract](agents.md)
-- [Security and cost boundaries](security.md)
+- [Security and costs](security.md)
 
-## V1 boundaries
+## Supported configurations
 
-Native TypeScript Worker. Local + production. Personal GitHub account.
-New resources only. No existing-resource adoption, staging, PR previews,
-automatic account billing, resource deletion command or template upgrades.
+Projects support local development and a single production environment using
+a personal GitHub account. Setup creates new resources; it does not adopt
+existing resources.
 
-> Pre-release: local compilation and simulated integration tests are not proof
-> of live Cloudflare/GitHub compatibility. Complete the credentialed
-> [release checklist](release.md) before relying on production automation.
+Staging environments, PR previews, automatic billing setup, resource deletion
+commands and template upgrades are not supported.
+
+## Verification status
+
+Setup and deployment have been verified with a live Cloudflare account and
+public and private GitHub repositories. Cron triggers, remote D1 migrations
+and concurrent Terraform R2 backend locking still require live verification.
+See the [release checklist](release.md) for the remaining checks.

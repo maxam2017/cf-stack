@@ -1,0 +1,99 @@
+# cf-stack
+
+[English](README.md) · 繁體中文
+
+用來建立 TypeScript Cloudflare Workers 專案的 CLI，
+使用 Terraform 管理資源，並透過 GitHub Actions 部署。
+
+## 建立專案
+
+```sh
+npx cf-stack create
+```
+
+其他套件管理工具：
+
+```sh
+pnpm dlx cf-stack create
+yarn dlx cf-stack create
+bunx cf-stack create
+```
+
+Yarn 範例需要支援 `dlx` 的現代版本。
+產生的專案仍使用 npm 安裝依賴與執行 CI，
+須執行 `npm install` 產生必要的 `package-lock.json`。
+
+文件：[繁體中文](https://maxam2017.github.io/cf-stack/zh-TW/) ·
+[English](https://maxam2017.github.io/cf-stack/)
+
+從原始碼執行：
+
+```sh
+npm install
+node bin/cf-stack.js create my-service
+# 或使用 npm link，再執行 cf-stack。
+```
+
+## 產生的專案
+
+- TypeScript Worker、`/health` 端點、本機開發及正式環境。
+- 透過 `resources.json` 設定選用的 KV、D1、應用 R2 與 Cron。
+- 程式碼綁定（例如 `env.DB`）及衝突檢查；
+  實體名稱另以 `{project}-{type}-{6-hex}` 格式產生並保持穩定。
+- Terraform 資源配置、專案專屬的私人 R2 state 與 lockfile 後端。
+- 使用固定版本的 `cf` 進行初始設定、開發與部署。
+- GitHub production environment secrets，僅 main 自動部署。
+- 部署與憑證輪替共用會排隊的 production guard。
+- D1 自動遷移、Terraform 破壞性變更檢查與 revision 健康檢查。
+- 初始設定保留不含 secret 值的所有權與進度資訊，可在失敗後續接。
+- 使用明確提供的 Account API token 或具所需權限的 cf OAuth。
+- 開發及部署不需要安裝 cf-stack。
+
+`create` 先產生本機檔案，再詢問是否設定雲端資源。
+`add` 只修改本機檔案。`setup --yes` 授權雲端操作；
+`--deploy` 另行允許首次 commit/push，並等待部署驗證完成。
+
+## 代理程式操作
+
+```sh
+node bin/cf-stack.js --help --json
+node bin/cf-stack.js create my-service --resource d1:DB \
+  --non-interactive --json --dry-run
+```
+
+`--non-interactive` 停用提示，`--json` 輸出結構化結果及錯誤代碼，
+`--dry-run` 預覽操作而不進行變更。
+雲端設定需要明確授權，並記錄進度供重試；結果不會回傳 secret 值。
+詳見[代理程式操作規範](docs/zh-TW/agents.md)。
+
+## 開發
+
+需要 Node 22.23+ 或受支援的較新 LTS、npm 與 Git。
+產生專案的部署另需 Terraform >=1.10 <2、gh、已初始化的 Cloudflare 帳號，
+以及可建立儲存庫、environment 和 Actions secrets 的 GitHub 帳號。
+
+```sh
+npm test
+npm run test:template
+npm run test:package
+npm run check
+npm run docs:dev
+npm run docs:build
+npm pack --dry-run
+```
+
+本機文件：http://127.0.0.1:4173/cf-stack/zh-TW/
+
+## 正式使用前
+
+已以實際 Cloudflare 帳號與私人 GitHub 儲存庫驗證完整 setup，
+包含部署、`/health`、environment secrets 與儲存庫 metadata。
+Cron、遠端 D1 遷移與多用戶端 R2 後端鎖定競爭仍需實際環境驗證，
+本機模擬測試不能取代這些檢查。詳見[發佈檢查清單](docs/zh-TW/release.md)。
+
+部署 token 可能影響帳號內其他專案。R2 免費額度不是費用上限。
+Setup 不會啟用計費或更改方案。
+不要停用鎖定、公開 state 或自動刪除資料來處理失敗。
+
+[快速開始](docs/zh-TW/getting-started.md) · [CLI](docs/zh-TW/cli.md) ·
+[安全](docs/zh-TW/security.md) · [疑難排解](docs/zh-TW/troubleshooting.md)

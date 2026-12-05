@@ -18,6 +18,12 @@
 npx cf-stack create
 ```
 
+Use the package manager selector to view pnpm, Yarn or Bun launcher commands.
+Yarn examples use modern Yarn (`yarn dlx`), not Yarn Classic.
+Generated projects still require `npm install`: setup and CI depend on
+`package-lock.json`. The selector leaves npm installation and registry
+maintenance commands unchanged.
+
 Or use an explicit, non-interactive request:
 
 ```sh
@@ -30,8 +36,8 @@ npm install
 npm run dev
 ```
 
-The package is not available from npm until its first release. While developing
-cf-stack itself, use `node /path/to/cf-stack/bin/cf-stack.js` or `npm link`.
+To run from a source checkout, use
+`node /path/to/cf-stack/bin/cf-stack.js` or `npm link`.
 
 ## Authenticate locally
 

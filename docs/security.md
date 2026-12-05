@@ -60,6 +60,8 @@ it does not replace human policy or make arbitrary code safe.
 
 ## Upstream references
 
+cf-stack is not affiliated with Cloudflare.
+
 - [Account token provisioning](https://developers.cloudflare.com/changelog/2026-10-01-account-api-token-provisioning/)
 - [R2 token derivation/scoping](https://developers.cloudflare.com/r2/api/tokens/)
 - [R2 pricing](https://developers.cloudflare.com/r2/pricing/)

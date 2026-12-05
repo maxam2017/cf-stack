@@ -1,7 +1,7 @@
 {
   "name": "cf-stack",
   "version": "0.1.0",
-  "description": "Interactive, agent-friendly Cloudflare Workers projects with Terraform and GitHub Actions.",
+  "description": "CLI for creating TypeScript Cloudflare Workers projects with Terraform and GitHub Actions.",
   "homepage": "https://maxam2017.github.io/cf-stack",
   "repository": {
     "type": "git",
@@ -28,6 +28,7 @@
     "src",
     "templates",
     "README.md",
+    "README.zh-TW.md",
     "LICENSE"
   ],
   "engines": {
