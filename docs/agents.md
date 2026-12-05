@@ -82,9 +82,9 @@ Read the generated `AGENTS.md`. `resources.json` is the standard resource source
 Use direct argv invocation rather than interpolating user values into a shell.
 Review diffs before committing. On existing repos, setup never auto-commits
 unrelated changes. A workflow trigger is not success: check its conclusion and
-the expected revision's `/health`. After the first verified deploy, setup
-appends the workers.dev URL to the repository description while keeping the
-`cf-stack:<project UUID>` ownership marker; rerun setup to retry that update.
+the expected revision's `/health`. After the first verified deploy, setup sets
+the repository description to the workers.dev URL and keeps ownership in the
+`cf-stack-<project UUID>` topic; rerun setup to retry that update.
 
 Do not weaken guards, replace environment secrets with repo secrets, disable
 Terraform locks, inspect secret values for diagnostics, or upload state/plan

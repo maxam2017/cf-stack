@@ -184,17 +184,30 @@ export async function setupProject(options, dependencies = {}) {
     await step("repository", async () => {
       const existing = await exec("gh", ["api", repoEndpoint], { cwd: root, allowFailure: true });
       const marker = `cf-stack:${manifest.project.id}`;
-      const ownsDescription = (description) =>
+      const topic = `cf-stack-${manifest.project.id}`;
+      // Older journals used the description as the ownership marker; accept
+      // that form once, then migrate it to a topic so the description stays free.
+      const ownsLegacyDescription = (description) =>
         typeof description === "string" && (description === marker || description.startsWith(`${marker} `));
+      const addTopic = async () => {
+        const added = await exec("gh", ["repo", "edit", plan.repo, "--add-topic", topic], { cwd: root, allowFailure: true });
+        if (added.code !== 0) throw new StackError("GITHUB_ACCESS_FAILED", "Cannot record this project's repository ownership topic. Check gh admin access and retry.", { exitCode: 4, retryable: true });
+      };
       if (existing.code === 0) {
         const repo = parseResponse(existing.stdout);
-        if (!ownsDescription(repo.description) || repo.private !== (plan.visibility === "private")) {
-          throw new StackError("RESOURCE_EXISTS", "GitHub repository exists without this project's ownership marker or has different visibility. Nothing was adopted.", { exitCode: 3 });
+        const ownedByTopic = Array.isArray(repo.topics) && repo.topics.includes(topic);
+        if (!ownedByTopic && !ownsLegacyDescription(repo.description)) {
+          throw new StackError("RESOURCE_EXISTS", "GitHub repository exists without this project's ownership topic. Nothing was adopted.", { exitCode: 3 });
         }
+        if (repo.private !== (plan.visibility === "private")) {
+          throw new StackError("RESOURCE_EXISTS", "GitHub repository exists with different visibility. Nothing was adopted.", { exitCode: 3 });
+        }
+        if (!ownedByTopic) await addTopic();
         repoDescription = repo.description;
       } else {
         if (!/\b404\b/.test(existing.stderr)) throw new StackError("GITHUB_ACCESS_FAILED", "Cannot inspect GitHub repository. Fix authentication/network access before retrying.", { exitCode: 4, retryable: true });
         await gh(["repo", "create", plan.repo, `--${plan.visibility}`, "--description", marker]);
+        await addTopic();
         repoDescription = marker;
       }
     });
@@ -411,19 +424,17 @@ export async function setupProject(options, dependencies = {}) {
         if (!health.ok || body.ok !== true || body.projectId !== manifest.project.id || body.revision !== sha) {
           throw new StackError("SMOKE_TEST_FAILED", "Workflow finished, but the expected project/revision is not healthy. Inspect the existing deployment; do not recreate data.", { exitCode: 5, retryable: true });
         }
-        // Publish the first verified deployment URL without replacing the
-        // ownership marker or any user-written description text.
-        const description = repoDescription ?? `cf-stack:${manifest.project.id}`;
-        if (!description.includes(journal.url)) {
-          const updated = `${description} | ${journal.url}`;
-          const edited = await exec("gh", ["repo", "edit", plan.repo, "--description", updated], { cwd: root, allowFailure: true });
+        // Publish the verified deployment URL as the repository description.
+        // Ownership lives in the cf-stack-<project UUID> topic.
+        if (repoDescription !== journal.url) {
+          const edited = await exec("gh", ["repo", "edit", plan.repo, "--description", journal.url], { cwd: root, allowFailure: true });
           if (edited.code !== 0) {
             throw new StackError("DESCRIPTION_UPDATE_FAILED", "Deployment verification succeeded, but GitHub did not accept the repository description update. The Worker and resources were retained; rerun setup to retry the metadata update.", {
               exitCode: 5, retryable: true,
               details: { url: journal.url, workflowUrl: workflow.url, runId: workflow.databaseId, tool: "gh", exitCode: edited.code },
             });
           }
-          repoDescription = updated;
+          repoDescription = journal.url;
         }
       });
     }

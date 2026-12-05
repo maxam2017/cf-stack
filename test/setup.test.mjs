@@ -85,10 +85,16 @@ function cloud() {
       if (args[0] === "run") return json({});
       if (args.join(" ") === "api user") return json({ login: "tester", ...(state.omitPlan ? {} : { plan: { name: state.plan ?? "pro" } }) });
       if (args[0] === "repo") {
-        if (args[1] === "create") state.repo = { description: args.at(-1), private: !args.includes("--public") };
+        if (args[1] === "create") state.repo = { description: args.at(-1), private: !args.includes("--public"), topics: [] };
         if (args[1] === "edit") {
-          if (state.repoEditFailure) return { code: 1, stdout: "", stderr: "HTTP 403 Forbidden" };
-          state.repo = { ...state.repo, description: args[args.indexOf("--description") + 1] };
+          if (args.includes("--description") && state.repoEditFailure) return { code: 1, stdout: "", stderr: "HTTP 403 Forbidden" };
+          if (args.includes("--add-topic") && state.topicFailure) return { code: 1, stdout: "", stderr: "HTTP 403 Forbidden" };
+          const next = { ...state.repo };
+          const description = args.indexOf("--description");
+          if (description >= 0) next.description = args[description + 1];
+          const topic = args.indexOf("--add-topic");
+          if (topic >= 0) next.topics = [...new Set([...(next.topics ?? []), args[topic + 1]])];
+          state.repo = next;
         }
         return json({});
       }
@@ -506,16 +512,37 @@ test("deployment tolerates a just-pushed workflow briefly returning 404", async 
   assert.equal(result.deployed, true);
   assert.equal(fake.state.runListFailures, 0);
 });
-test("successful deployment records the URL in the repository description without duplicating it", async (t) => {
+test("successful deployment records the URL as the repository description without duplicating it", async (t) => {
   const root = await fixture(t);
   const fake = cloud();
   const project = JSON.parse(await readFile(join(root, "resources.json"), "utf8")).project;
   fake.state.healthProjectId = project.id;
   await setupProject({ ...options(root), deploy: true }, fake);
-  const expected = `cf-stack:${project.id} | https://test-worker.test-subdomain.workers.dev`;
-  assert.equal(fake.state.repo.description, expected);
+  const url = "https://test-worker.test-subdomain.workers.dev";
+  assert.equal(fake.state.repo.description, url);
+  assert.deepEqual(fake.state.repo.topics, [`cf-stack-${project.id}`]);
   await setupProject({ ...options(root), deploy: true }, fake);
-  assert.equal(fake.state.repo.description, expected);
+  assert.equal(fake.state.repo.description, url);
+  assert.deepEqual(fake.state.repo.topics, [`cf-stack-${project.id}`]);
+});
+test("legacy description ownership is migrated to a topic", async (t) => {
+  const root = await fixture(t);
+  const fake = cloud();
+  const project = JSON.parse(await readFile(join(root, "resources.json"), "utf8")).project;
+  fake.state.healthProjectId = project.id;
+  fake.state.repo = { description: `cf-stack:${project.id}`, private: true };
+  await setupProject({ ...options(root), deploy: true }, fake);
+  assert.equal(fake.state.repo.description, "https://test-worker.test-subdomain.workers.dev");
+  assert.deepEqual(fake.state.repo.topics, [`cf-stack-${project.id}`]);
+});
+test("topic ownership allows setup to replace a custom description with the URL", async (t) => {
+  const root = await fixture(t);
+  const fake = cloud();
+  const project = JSON.parse(await readFile(join(root, "resources.json"), "utf8")).project;
+  fake.state.healthProjectId = project.id;
+  fake.state.repo = { description: "custom text", private: true, topics: [`cf-stack-${project.id}`] };
+  await setupProject({ ...options(root), deploy: true }, fake);
+  assert.equal(fake.state.repo.description, "https://test-worker.test-subdomain.workers.dev");
 });
 test("description update failure retains the deployment and is retryable", async (t) => {
   const root = await fixture(t);
@@ -527,6 +554,14 @@ test("description update failure retains the deployment and is retryable", async
     retryable: true,
   });
   assert.equal(fake.state.secrets.CLOUDFLARE_API_TOKEN !== undefined, true);
+});
+test("ownership topic failure stops before cloud allocation", async (t) => {
+  const root = await fixture(t);
+  const fake = cloud();
+  fake.state.topicFailure = true;
+  await assert.rejects(setupProject(options(root), fake), { code: "GITHUB_ACCESS_FAILED" });
+  assert.equal(fake.state.bucket, null);
+  assert.equal(fake.state.createdTokens, 0);
 });
 test("environment secret denial maps to an actionable environment error", async (t) => {
   const root = await fixture(t);
