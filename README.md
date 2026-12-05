@@ -9,7 +9,8 @@ npx cf-stack add d1 --binding DB
 npx cf-stack setup
 ```
 
-**Pre-release:** npm and the docs site have not been published. From this checkout:
+Published on npm. The documentation site is not deployed yet; these docs are
+the current reference. From this checkout you can also run:
 
 ```sh
 npm install
@@ -68,9 +69,11 @@ Local docs: http://127.0.0.1:4173/cf-stack/
 
 ## Before production use
 
-Credentialed end-to-end verification is still required. Local mocks do not prove
-Cloudflare OAuth, R2 Terraform locks or GitHub environment/concurrency behavior.
-Read the [release checklist](docs/release.md).
+An end-to-end setup has been verified against a private GitHub repository and a
+live Cloudflare account, including deployment, `/health`, environment secrets
+and repository metadata. Cron triggers, D1 migrations and concurrent R2 backend
+lock contention still need credentialed verification; local mocks do not prove
+them. Read the [release checklist](docs/release.md).
 
 Deployment tokens may affect other projects in the account. R2's free allowance
 is not a spending cap. Setup does not enable billing or change plans.

@@ -3,6 +3,21 @@
   "version": "0.1.0",
   "description": "Interactive, agent-friendly Cloudflare Workers projects with Terraform and GitHub Actions.",
   "homepage": "https://maxam2017.github.io/cf-stack",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/maxam2017/cf-stack.git"
+  },
+  "bugs": {
+    "url": "https://github.com/maxam2017/cf-stack/issues"
+  },
+  "keywords": [
+    "cloudflare",
+    "cloudflare-workers",
+    "terraform",
+    "github-actions",
+    "scaffold",
+    "cli"
+  ],
   "type": "module",
   "license": "MIT",
   "bin": {
