@@ -58,18 +58,22 @@ or local test. Trigger it manually or push a matching `v<version>` tag. The
 workflow verifies that a tag matches `package.json`, tests the packed tarball,
 and skips versions the registry already has.
 
-For the first publish, add a granular npm token with publish access and 2FA
-bypass as the `NPM_TOKEN` repository secret:
+Publishing uses npm Trusted Publishing (OIDC), not an `NPM_TOKEN` secret.
+The workflow installs npm 12.2.3 and requests `id-token: write`.
+For a new package, bootstrap a staged version using a local npm login:
 
 ```sh
-gh secret set NPM_TOKEN --repo <owner/cf-stack>
+npx --yes npm@12.2.3 stage publish --access public
 ```
 
-Enter the token at the prompt; never paste it into a command argument or a
-conversation. After the package exists, switch to npm trusted publishing for
-this repository and workflow (`publish.yml`) and remove `NPM_TOKEN`. Trusted
-publishing needs `id-token: write`, which the workflow already sets, and
-automatically adds provenance. A newly configured trusted publisher must
+Staging creates the package without making it installable. Configure its npm
+Trusted Publisher as GitHub Actions, owner `maxam2017`, repository `cf-stack`,
+workflow `publish.yml`, no environment, and allow direct `npm publish`.
+Approve the staged version through npm with human 2FA. Pending staged versions
+reserve their version number, so do not dispatch a direct publish of that same
+version before approval. Subsequent versions publish from CI using OIDC.
+The source repository is private, so provenance is disabled; the npm package
+remains public. A newly configured trusted publisher must
 complete its first publish within two days.
 
 The package has no postinstall hook. Generated projects do not depend on it.

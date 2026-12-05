@@ -23,6 +23,8 @@ jobs:
           node-version: 24
           registry-url: https://registry.npmjs.org
           package-manager-cache: false
+      - name: Install OIDC-capable npm
+        run: npm install --global npm@12.2.3
       - run: npm ci
       - name: Verify tag matches package version
         if: github.ref_type == 'tag'
@@ -49,6 +51,7 @@ jobs:
           fi
       - name: Publish to npm
         if: steps.published.outputs.already != 'true'
-        run: npm publish --access public --provenance
+        run: npm publish --access public
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          # npm provenance is unavailable for private source repositories.
+          NPM_CONFIG_PROVENANCE: "false"
