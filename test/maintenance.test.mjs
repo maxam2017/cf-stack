@@ -2,6 +2,66 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { StackError, errorResult, requireValue } from "../src/errors.mjs";
 import { run, parseResponse, resultArray } from "../src/process.mjs";
+import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { createManifest, validateManifest } from "../src/manifest.mjs";
+import { createProject } from "../src/project.mjs";
+
+test("every CLI implementation module is compiled TypeScript, not a JavaScript fallback", async () => {
+  const sources = await readdir(new URL("../typed/", import.meta.url));
+  const wrappers = await readdir(new URL("../src/", import.meta.url));
+  const implementation = sources
+    .filter((name) => name.endsWith(".mts") && !["main.mts", "contracts.mts"].includes(name))
+    .map((name) => name.replace(/\.mts$/, ".mjs"))
+    .sort();
+  assert.deepEqual(wrappers.sort(), implementation);
+  for (const name of wrappers) {
+    const source = await readFile(new URL(`../src/${name}`, import.meta.url), "utf8");
+    assert.equal(
+      source.replace(/^\/\/.*\n/gm, "").trim(),
+      `export * from "../dist/${name}";`,
+      `${name} must not retain untyped implementation`,
+    );
+    await readFile(new URL(`../dist/${name}`, import.meta.url));
+  }
+  const entry = await readFile(new URL("../bin/cf-stack.js", import.meta.url), "utf8");
+  assert.match(entry, /import "\.\.\/dist\/main\.mjs";/);
+});
+
+test("generated projects receive the actual standalone compiled modules, not re-export shims", async () => {
+  const temp = await mkdtemp(join(process.env.TMPDIR ?? tmpdir(), "cf-stack-typed-"));
+  try {
+    const directory = join(temp, "project");
+    await createProject({ name: "typed-example", directory });
+    for (const [source, target] of [
+      ["manifest", "manifest"],
+      ["envfile", "env"],
+    ]) {
+      const generated = await readFile(join(directory, `scripts/${target}.mjs`), "utf8");
+      assert.equal(
+        generated,
+        await readFile(new URL(`../dist/${source}.mjs`, import.meta.url), "utf8"),
+      );
+      assert.doesNotMatch(generated, /(?:from|import)\s*["'](?:cf-stack|\.{1,2}\/)/);
+    }
+  } finally {
+    await rm(temp, { recursive: true, force: true });
+  }
+});
+
+test("runtime manifest validation rejects non-string fields despite static input types", () => {
+  const manifest = createManifest("typed-example");
+  assert.throws(() => validateManifest({ ...manifest, $schema: 42 }), /schema must be a string/);
+  assert.throws(
+    () => validateManifest({ ...manifest, project: { ...manifest.project, name: 123 } }),
+    /project.name/,
+  );
+  assert.throws(
+    () => validateManifest({ ...manifest, resources: { DB: { type: "d1", name: 123 } } }),
+    /invalid name/,
+  );
+});
 
 test("typed error boundary preserves the public envelope and hides unknown errors", () => {
   const error = new StackError("EXAMPLE", "Safe diagnostic", {

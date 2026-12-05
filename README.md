@@ -113,14 +113,18 @@ npm pack --dry-run
 
 - ESLint checks JavaScript and TypeScript; Prettier owns formatting. Run
   `npm run format` before review. `npm run check` enforces both in CI.
-- TypeScript migration is incremental. Strictly checked sources in `typed/*.mts`
-  compile to `dist/*.mjs`, with small re-exports in `src/` preserving existing
-  runtime import paths. Edit the
-  TypeScript sources, not their ignored generated outputs. `npm install` /
+- All CLI implementation is strict TypeScript in `typed/*.mts`, compiled to
+  `dist/*.mjs`. Small re-exports in `src/` preserve existing runtime import paths;
+  `bin/cf-stack.js` only loads the compiled entry point. Edit the TypeScript
+  sources, not their ignored generated outputs. `npm install` /
   `npm ci`, tests, checks and packing build them automatically.
-- The error boundary and subprocess transport are migrated first. Remaining
-  `src/*.mjs` modules can be migrated individually; this is not yet a fully typed
-  CLI. Generated projects remain independent and need no CLI build tooling.
+- Shared contracts cover manifests, CLI envelopes, setup options, journals,
+  token ownership, environment reports and production leases. Compile-only
+  regression tests in `test/types/` prevent accidentally weakening these contracts.
+- Generated projects receive compiled standalone manifest and environment modules,
+  never compatibility re-exports or imports back into cf-stack. Tests, development
+  tooling and standalone template scripts intentionally use Node JavaScript;
+  application templates already use TypeScript.
 - Comments should explain intent, invariants, ownership, secret handling and
   recovery tradeoffs—not narrate obvious statements. Document important function
   contracts and keep comments updated with behavior.

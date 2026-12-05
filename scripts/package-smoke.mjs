@@ -1,4 +1,4 @@
-import { mkdtemp, rm, readFile, access } from "node:fs/promises";
+import { mkdtemp, rm, readFile, access, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
@@ -134,6 +134,17 @@ try {
   );
   const version = JSON.parse(run(bin, ["--version", "--json"]));
   assert.equal(version.data.version, installed.version);
+  if (!packageSpec) {
+    const packageRoot = join(install, "node_modules/cf-stack");
+    const sources = (await readdir(join(root, "typed"))).filter((name) => name.endsWith(".mts"));
+    for (const source of sources) {
+      await access(join(packageRoot, "dist", source.replace(/\.mts$/, ".mjs")));
+    }
+    await assert.rejects(access(join(install, "node_modules/typescript")), { code: "ENOENT" });
+    console.log(
+      `PASS packed TypeScript CLI: ${sources.length} compiled modules; no runtime TypeScript compiler; install scripts disabled.`,
+    );
+  }
   for (const template of ["worker", "backend", "frontend", "fullstack"])
     await verifyTemplate(bin, template);
   console.log(

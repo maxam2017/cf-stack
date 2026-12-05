@@ -93,10 +93,11 @@ export function run(
   });
 }
 
-// Parsing is not validation: callers must narrow this unknown value before use.
-export function parseResponse(text: string): unknown {
+// Parsing is not validation. Default to unknown; explicit type arguments describe
+// the pinned transport schema, and callers retain their runtime safety checks.
+export function parseResponse<T = unknown>(text: string): T {
   try {
-    return JSON.parse(text);
+    return JSON.parse(text) as T;
   } catch {
     throw new StackError(
       "INVALID_TOOL_RESPONSE",
@@ -107,14 +108,14 @@ export function parseResponse(text: string): unknown {
 }
 
 /** Accept the two envelope shapes used by the pinned cloud command-line tools. */
-export function resultArray(response: unknown): unknown[] {
-  if (Array.isArray(response)) return response;
+export function resultArray<T = unknown>(response: unknown): T[] {
+  if (Array.isArray(response)) return response as T[];
   if (
     response !== null &&
     typeof response === "object" &&
     "result" in response &&
     Array.isArray(response.result)
   )
-    return response.result;
+    return response.result as T[];
   throw new StackError("INVALID_TOOL_RESPONSE", "Expected a JSON result array", { exitCode: 5 });
 }

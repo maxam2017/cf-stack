@@ -112,11 +112,14 @@ npm pack --dry-run
 
 - ESLint 檢查 JavaScript 與 TypeScript；Prettier 統一格式。執行
   `npm run format` 套用格式，CI 的 `npm run check` 會檢查兩者。
-- TypeScript 採漸進式遷移：`typed/*.mts` 以嚴格模式編譯至 `dist/*.mjs`，
-  透過 `src/` 的重新匯出保留既有匯入路徑。請修改 TypeScript 原始碼，不要修改產生的檔案。
+- 所有 CLI 實作皆位於 `typed/*.mts`，以 TypeScript 嚴格模式編譯至 `dist/*.mjs`。
+  `src/` 僅重新匯出以保留既有匯入路徑，`bin/cf-stack.js` 僅載入編譯後的進入點。
+  請修改 TypeScript 原始碼，不要修改產生的檔案。
   `npm install`、`npm ci`、測試、檢查與打包都會自動建置。
-- 目前先遷移錯誤處理與子程序模組，CLI 尚未全面轉為 TypeScript。
-  產生的專案仍可獨立運作，不需 CLI 的建置工具。
+- Manifest、CLI 結果、setup 選項與 journal、token 所有權、環境檢查報告及
+  production lease 均具備型別契約，`test/types/` 的編譯測試防止契約退化。
+- 產生的專案取得編譯後可獨立運作的 manifest 與環境模組，不會匯入 cf-stack。
+  測試、開發工具與獨立範本腳本刻意保留 Node JavaScript；應用程式範本已使用 TypeScript。
 - 註解應說明設計理由、所有權、安全限制與復原取捨，避免重述顯而易見的程式碼。
   外部 JSON 仍需執行階段驗證，型別不能取代驗證。
 

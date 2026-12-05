@@ -14,3 +14,7 @@ static documentation site. Review README.md and docs/agents.md.
 - Generated projects must build/deploy without cf-stack installed.
 - `resources.json` is the standard resource source; don't rewrite custom .tf.
 - Update documentation and tests for every CLI/ownership/recovery contract change.
+- CLI implementation lives in `typed/*.mts` under strict TypeScript. `src/*.mjs`
+  only preserves import compatibility; `dist/` is compiled output, not source.
+- Generated projects copy compiled standalone manifest/env modules. Never copy
+  compatibility re-exports or introduce an import back into the CLI.
