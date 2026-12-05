@@ -44,7 +44,9 @@ async function verifyTemplate(bin, template) {
 }
 try {
   const packageSpec = process.env.CF_STACK_PACKAGE_SPEC;
-  const packed = packageSpec ? null : JSON.parse(run("npm", ["pack", "--json", "--pack-destination", temp]))[0];
+  const packedOutput = packageSpec ? null : JSON.parse(run("npm", ["pack", "--json", "--pack-destination", temp]));
+  // npm <=10 returns an array; npm >=11 returns an object keyed by package name.
+  const packed = packageSpec ? null : Array.isArray(packedOutput) ? packedOutput[0] : Object.values(packedOutput)[0];
   const install = join(temp, "install");
   run("npm", ["install", "--prefix", install, packageSpec ?? join(temp, packed.filename), "--ignore-scripts", "--no-audit", "--no-fund"]);
   const bin = join(install, "node_modules/.bin/cf-stack");
