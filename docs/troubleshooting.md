@@ -34,7 +34,7 @@ into issue reports.
 | `PRODUCTION_GUARD_UNAVAILABLE` / `_IDENTITY_MISMATCH` | Fix Actions/Contents access; never bypass the mutex or cancel a mismatched run |
 | `DESTRUCTIVE_CHANGE` | Read the dedicated destructive-change guide |
 | `DEPLOYMENT_FAILED` | Open `workflowUrl` and fix the failed step (code, migration or account plan limit); resources are retained, then rerun setup |
-| `DESCRIPTION_UPDATE_FAILED` | Deployment succeeded but the repository description could not be updated; fix gh admin access and rerun setup |
+| `HOMEPAGE_UPDATE_FAILED` | Deployment succeeded but the repository website could not be updated; fix gh admin access and rerun setup |
 | `SMOKE_TEST_FAILED` | Inspect the published revision, DNS and runtime logs; retain data |
 
 ## Setup stopped halfway

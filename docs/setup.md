@@ -3,7 +3,7 @@
 ## What setup does
 
 1. Checks pinned cf, Terraform, personal GitHub account and permissions.
-2. Creates an owned repository with a `cf-stack-<project UUID>` topic.
+2. Creates an owned repository whose description is `cf-stack-<project UUID>`.
    Existing main branches then acquire a production coordination guard.
 3. Configures production to allow only main, preserving existing protection rules.
 4. Creates a private Standard state bucket with a stable project-unique name.
@@ -12,7 +12,7 @@
 7. Writes environment secrets through gh stdin and nonsecret environment variables.
 8. Only with `--deploy`: initializes an initial commit if needed, pushes main,
    waits for the workflow, verifies project identity/revision at `/health`, then
-   sets the verified URL as the repository description.
+   sets the verified URL as the repository website.
 
 State bucket, Workers subdomain and API token provisioning are bootstrap
 concerns, outside the application's self-referential Terraform state.
@@ -62,11 +62,12 @@ them (for example a plan/visibility limit) setup stops with
 `ENVIRONMENT_UNAVAILABLE` before Cloudflare resources are provisioned. It never
 makes a private repository public or falls back to repository secrets.
 
-The ownership topic is intentional: do not remove it while setup may need
-to resume. Older projects that used a `cf-stack:<project UUID>` description
-are accepted once and migrated to the topic. After the first verified
-deployment the repository description is set to the workers.dev URL. A foreign
-existing repo, Worker or state bucket is a conflict.
+The description marker is intentional: do not remove it while setup may need
+to resume. Setup accepts the historical `cf-stack:<project UUID>` description
+and the `cf-stack-<project UUID>` topic, then normalizes ownership back to the
+description. After the first verified deployment the workers.dev URL is stored
+in the repository website field (the GitHub "homepage"), not the description.
+A foreign existing repo, Worker or state bucket is a conflict.
 
 ## Environment configuration
 

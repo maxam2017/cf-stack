@@ -91,7 +91,7 @@ export async function setupProject(options, dependencies = {}) {
       bucket: plan.bucket, visibility: plan.visibility, steps: {}, tokens: {},
     };
     journal.auth = { method: bootstrapToken ? "bootstrap-token" : "oauth" };
-    let repoDescription;
+    let repoHomepage;
     const save = () => atomicJson(file, journal);
     const step = async (name, operation) => {
       progress(name);
@@ -183,32 +183,39 @@ export async function setupProject(options, dependencies = {}) {
 
     await step("repository", async () => {
       const existing = await exec("gh", ["api", repoEndpoint], { cwd: root, allowFailure: true });
-      const marker = `cf-stack:${manifest.project.id}`;
-      const topic = `cf-stack-${manifest.project.id}`;
-      // Older journals used the description as the ownership marker; accept
-      // that form once, then migrate it to a topic so the description stays free.
-      const ownsLegacyDescription = (description) =>
-        typeof description === "string" && (description === marker || description.startsWith(`${marker} `));
-      const addTopic = async () => {
-        const added = await exec("gh", ["repo", "edit", plan.repo, "--add-topic", topic], { cwd: root, allowFailure: true });
-        if (added.code !== 0) throw new StackError("GITHUB_ACCESS_FAILED", "Cannot record this project's repository ownership topic. Check gh admin access and retry.", { exitCode: 4, retryable: true });
+      const marker = `cf-stack-${manifest.project.id}`;
+      // Historical projects used either separator for the same ownership value.
+      const legacyMarker = `cf-stack:${manifest.project.id}`;
+      const ownsDescription = (description) =>
+        typeof description === "string" &&
+        (description === marker || description.startsWith(`${marker} `) ||
+          description === legacyMarker || description.startsWith(`${legacyMarker} `));
+      const editRepo = async (args, code, message, exitCode = 4) => {
+        const result = await exec("gh", ["repo", "edit", plan.repo, ...args], { cwd: root, allowFailure: true });
+        if (result.code !== 0) throw new StackError(code, message, { exitCode, retryable: true });
       };
       if (existing.code === 0) {
         const repo = parseResponse(existing.stdout);
-        const ownedByTopic = Array.isArray(repo.topics) && repo.topics.includes(topic);
-        if (!ownedByTopic && !ownsLegacyDescription(repo.description)) {
-          throw new StackError("RESOURCE_EXISTS", "GitHub repository exists without this project's ownership topic. Nothing was adopted.", { exitCode: 3 });
+        // An earlier release recorded ownership as a topic; accept it once so
+        // the repository can migrate back to a description marker.
+        const ownedByTopic = Array.isArray(repo.topics) && repo.topics.includes(marker);
+        if (!ownsDescription(repo.description) && !ownedByTopic) {
+          throw new StackError("RESOURCE_EXISTS", "GitHub repository exists without this project's ownership marker. Nothing was adopted.", { exitCode: 3 });
         }
         if (repo.private !== (plan.visibility === "private")) {
           throw new StackError("RESOURCE_EXISTS", "GitHub repository exists with different visibility. Nothing was adopted.", { exitCode: 3 });
         }
-        if (!ownedByTopic) await addTopic();
-        repoDescription = repo.description;
+        if (repo.description !== marker) {
+          await editRepo(["--description", marker], "GITHUB_ACCESS_FAILED", "Cannot record this project's ownership marker in the repository description. Check gh admin access and retry.");
+        }
+        if (ownedByTopic) {
+          await exec("gh", ["repo", "edit", plan.repo, "--remove-topic", marker], { cwd: root, allowFailure: true });
+        }
+        repoHomepage = repo.homepage ?? "";
       } else {
         if (!/\b404\b/.test(existing.stderr)) throw new StackError("GITHUB_ACCESS_FAILED", "Cannot inspect GitHub repository. Fix authentication/network access before retrying.", { exitCode: 4, retryable: true });
         await gh(["repo", "create", plan.repo, `--${plan.visibility}`, "--description", marker]);
-        await addTopic();
-        repoDescription = marker;
+        repoHomepage = "";
       }
     });
     await withProductionLease({
@@ -424,17 +431,16 @@ export async function setupProject(options, dependencies = {}) {
         if (!health.ok || body.ok !== true || body.projectId !== manifest.project.id || body.revision !== sha) {
           throw new StackError("SMOKE_TEST_FAILED", "Workflow finished, but the expected project/revision is not healthy. Inspect the existing deployment; do not recreate data.", { exitCode: 5, retryable: true });
         }
-        // Publish the verified deployment URL as the repository description.
-        // Ownership lives in the cf-stack-<project UUID> topic.
-        if (repoDescription !== journal.url) {
-          const edited = await exec("gh", ["repo", "edit", plan.repo, "--description", journal.url], { cwd: root, allowFailure: true });
+        // Publish the verified deployment URL in the repository website field.
+        if (repoHomepage !== journal.url) {
+          const edited = await exec("gh", ["repo", "edit", plan.repo, "--homepage", journal.url], { cwd: root, allowFailure: true });
           if (edited.code !== 0) {
-            throw new StackError("DESCRIPTION_UPDATE_FAILED", "Deployment verification succeeded, but GitHub did not accept the repository description update. The Worker and resources were retained; rerun setup to retry the metadata update.", {
+            throw new StackError("HOMEPAGE_UPDATE_FAILED", "Deployment verification succeeded, but GitHub did not accept the repository website update. The Worker and resources were retained; rerun setup to retry the metadata update.", {
               exitCode: 5, retryable: true,
               details: { url: journal.url, workflowUrl: workflow.url, runId: workflow.databaseId, tool: "gh", exitCode: edited.code },
             });
           }
-          repoDescription = journal.url;
+          repoHomepage = journal.url;
         }
       });
     }

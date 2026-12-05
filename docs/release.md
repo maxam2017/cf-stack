@@ -30,8 +30,9 @@ Do not reuse production secrets to make tests convenient.
 - A second real Terraform client cannot acquire an already-held backend lock.
 - Production environment secrets/variables and main branch restriction work,
   including a private repository whose plan is not reported by `gh`.
-- After the first verified deployment, the repository description contains the
-  workers.dev URL and the `cf-stack-<project UUID>` topic records ownership.
+- After the first verified deployment, the repository website contains the
+  workers.dev URL and the `cf-stack-<project UUID>` description records
+  ownership.
 - `queue: max` is accepted by both workflows and a setup guard dispatches,
   holds, and cancels only its own nonce-identified run.
 - A deployment started during credential rotation waits instead of loading old
