@@ -27,12 +27,19 @@ for (const template of ["worker", "backend", "frontend", "fullstack"]) {
     assert.equal(pkg.dependencies?.hono !== undefined, ["backend", "fullstack"].includes(template));
     assert.equal(pkg.dependencies?.react !== undefined, ["frontend", "fullstack"].includes(template));
     assert.equal(pkg.dependencies?.["cf-stack"], undefined);
-    for (const path of ["TEMPLATE.md", ".github/workflows/deploy.yml", ".github/workflows/setup-guard.yml",
-      "scripts/manifest.mjs", "scripts/deploy.mjs", "scripts/types.mjs", "terraform/main.tf"]) {
+    for (const script of ["env:seal", "env:unseal", "env:check", "env:show"]) assert.equal(pkg.scripts[script], `node scripts/env.mjs ${script.split(":")[1]}`);
+    assert.ok(pkg.devDependencies["age-encryption"]);
+    for (const path of ["TEMPLATE.md", ".env.example", ".github/workflows/deploy.yml", ".github/workflows/setup-guard.yml",
+      "scripts/manifest.mjs", "scripts/env.mjs", "scripts/deploy.mjs", "scripts/types.mjs", "terraform/main.tf"]) {
       await access(join(root, path));
     }
     assert.match(await readFile(join(root, "scripts/deploy.mjs"), "utf8"), /--no-provision/);
     assert.match(await readFile(join(root, ".github/workflows/deploy.yml"), "utf8"), /queue: max/);
+    assert.match(await readFile(join(root, ".github/workflows/deploy.yml"), "utf8"), /AGE_KEY/);
+    assert.match(await readFile(join(root, "cloudflare.config.ts"), "utf8"), /bindings\.secret\(\)/);
+    const ignore = await readFile(join(root, ".gitignore"), "utf8");
+    assert.match(ignore, /!\.env\.age/);
+    assert.match(ignore, /!\.env\.recipients/);
     assert.doesNotMatch(await readFile(join(root, "README.md"), "utf8"), /__TEMPLATE_/);
     const config = await readFile(join(root, "vite.config.ts"), "utf8");
     if (["frontend", "fullstack"].includes(template)) {

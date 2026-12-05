@@ -42,13 +42,19 @@ or `fullstack`; absent means legacy worker. Frontend/fullstack reserve the
     "DB": { "type": "d1", "name": "my-service-d1-91be07" },
     "CACHE": { "type": "kv", "name": "my-service-kv-a3f82c" }
   },
-  "crons": ["*/5 * * * *"]
+  "crons": ["*/5 * * * *"],
+  "secrets": ["API_KEY"]
 }
 ```
 
 Keep the generated `project.id` stable. Terraform reads this JSON directly
 with `for_each`; no generator runs in production. It outputs `cf_stack_bindings`.
 The deployment script writes ignored binding IDs for `cloudflare.config.ts`.
+
+`secrets` lists server-only names, never values. `add secret` and the
+[environment workflow](environment.md) maintain it. Names are uppercase, cannot
+start with `CF_STACK_` or `VITE_`, and cannot collide with a binding. Web
+templates reserve `ASSETS`.
 
 Binding keys are Terraform addresses: renaming a key can cause destruction.
 Use Terraform state moves for intentional logical renames, after reviewing the

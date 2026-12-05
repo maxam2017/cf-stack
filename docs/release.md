@@ -1,5 +1,28 @@
 # Release checklist
 
+## 0.3.0
+
+- Adds one environment workflow for generated projects: `.env` is local,
+  `.env.age` is age-encrypted ciphertext, `.env.recipients` is public and
+  `.env.age.meta.json` records names only.
+- `resources.json` gains a validated `secrets` list. It drives `src/env.d.ts`,
+  local `bindings.secret()` bindings and deployment validation.
+- Adds `cf-stack add secret` and `cf-stack env init|keygen|set|unset|seal|
+  unseal|check|show|ci-key`; values are accepted only through a hidden prompt
+  or `--stdin`.
+- Generated projects include `scripts/env.mjs` and `env:seal`, `env:unseal`,
+  `env:check`, `env:show` npm scripts with `age-encryption` as a devDependency.
+- CI stores a project identity as the production `AGE_KEY` secret, decrypts
+  `.env.age` in the runner, passes server values through a mode-0600 JSON file,
+  builds with `VITE_*` values, scans build output for leaks and cleans up.
+- `.env.age` and legacy `WORKER_SECRETS` are mutually exclusive. `setup`
+  warns without `AGE_KEY`; `setup --deploy` refuses. Public repositories are
+  refused unless `--allow-public` is explicit.
+- Adds English and 繁體中文 environment documentation.
+- Projects generated before 0.3.0 must update the generated manifest, types,
+  deploy script, Cloudflare config and deploy workflow before declaring server
+  secrets; the CLI refuses instead of writing files those projects cannot read.
+
 ## 0.2.1
 
 - Frontend and fullstack sample pages use the documentation theme: Inter and
@@ -43,7 +66,9 @@ Frontend/fullstack must preserve `/health`, return JSON 404 for missing API
 routes and serve the SPA on page routes. Check both dev and production preview.
 
 Test the npm tarball, not just source checkout: template `.github` workflows,
-dotfiles, scripts, schema and CLI executable must be included.
+dotfiles, scripts, schema and CLI executable must be included. Verify
+`.env.example` and `scripts/env.mjs` are present and that the generated project
+can seal/unseal without cf-stack installed.
 
 ## Live verification checklist
 

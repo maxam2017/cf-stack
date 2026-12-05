@@ -4,6 +4,7 @@ import { createHash, randomUUID } from "node:crypto";
 const DEFAULT_BINDINGS = { kv: "CACHE", d1: "DB", r2: "FILES" };
 export const TEMPLATES = ["worker", "backend", "frontend", "fullstack"];
 export const usesAssets = (template) => ["frontend", "fullstack"].includes(template);
+const SECRET_NAME = /^[A-Z][A-Z0-9_]{0,62}$/;
 
 export function suggestBinding(type, resources = {}) {
   const base = DEFAULT_BINDINGS[type] ?? "RESOURCE";
@@ -63,7 +64,19 @@ export function validateManifest(value) {
     fail("crons must contain five-field cron expressions");
   }
   if (new Set(value.crons).size !== value.crons.length) fail("duplicate cron expression");
-  if (Object.keys(value).some((key) => !["$schema", "schemaVersion", "project", "resources", "crons"].includes(key))) fail("unknown top-level fields");
+  if (value.secrets !== undefined) {
+    if (!Array.isArray(value.secrets)) fail("secrets must be an array of names");
+    const seen = new Set();
+    for (const name of value.secrets) {
+      if (typeof name !== "string" || !SECRET_NAME.test(name) || name.startsWith("CF_STACK_")) fail(`invalid or reserved secret name ${String(name)}`);
+      if (name.startsWith("VITE_")) fail(`${name} is public; VITE_ names are not server secrets`);
+      if (seen.has(name)) fail(`duplicate secret ${name}`);
+      if (Object.hasOwn(value.resources, name)) fail(`secret ${name} conflicts with a resource binding`);
+      if (name === "ASSETS" && usesAssets(value.project.template)) fail("ASSETS is reserved for static assets in this template");
+      seen.add(name);
+    }
+  }
+  if (Object.keys(value).some((key) => !["$schema", "schemaVersion", "project", "resources", "crons", "secrets"].includes(key))) fail("unknown top-level fields");
   if (Object.keys(value.project).some((key) => !["name", "id", "visibility", "template"].includes(key))) fail("unknown project fields");
   return value;
 }
@@ -75,11 +88,27 @@ export function createManifest(name, visibility = "private", template = "worker"
     project: { name, id: randomUUID(), visibility, template },
     resources: {},
     crons: [],
+    secrets: [],
   });
+}
+
+export function withSecret(manifest, name) {
+  if (!SECRET_NAME.test(name) || name.startsWith("CF_STACK_")) throw new Error("Secret names use uppercase letters, digits and underscores; CF_STACK_ is reserved.");
+  if (name.startsWith("VITE_")) throw new Error("VITE_ names are public build-time values, not server secrets.");
+  if (Object.hasOwn(manifest.resources, name)) throw new Error(`Secret ${name} conflicts with a resource binding.`);
+  if (name === "ASSETS" && usesAssets(manifest.project.template)) throw new Error("ASSETS is reserved for static assets in this template.");
+  if ((manifest.secrets ?? []).includes(name)) return manifest;
+  return validateManifest({ ...manifest, secrets: [...(manifest.secrets ?? []), name] });
+}
+
+export function withoutSecret(manifest, name) {
+  if (!(manifest.secrets ?? []).includes(name)) return manifest;
+  return validateManifest({ ...manifest, secrets: manifest.secrets.filter((entry) => entry !== name) });
 }
 
 export function withResource(manifest, type, binding, name) {
   if (!["kv", "d1", "r2"].includes(type)) throw new Error("Resource type must be kv, d1, or r2");
+  if ((manifest.secrets ?? []).includes(binding)) throw new Error(`Binding ${binding} conflicts with a declared secret.`);
   if (Object.hasOwn(manifest.resources, binding)) {
     throw new BindingConflictError(binding, manifest.resources[binding].type, type, suggestBinding(type, manifest.resources));
   }

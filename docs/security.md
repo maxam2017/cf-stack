@@ -21,6 +21,14 @@ Secrets are uploaded to GitHub environment secrets using stdin. Setup's
 subprocess runner captures and withholds potentially sensitive failure output.
 Worker application secrets are separate from deployment credentials.
 
+Application values use the [environment workflow](environment.md): the
+plaintext `.env` stays local (mode 0600), committed `.env.age` is age ciphertext,
+and `.env.recipients` is public. The private identity is never committed.
+Deployment decrypts only in the runner, passes server values through a mode-0600
+JSON file, and fails if a server value appears in build output. Public
+repositories are refused by default because ciphertext, key names, recipients
+and old commits remain readable forever.
+
 JSON is a machine protocol, not a secret transport. Do not put credentials
 into flags or resources.json.
 

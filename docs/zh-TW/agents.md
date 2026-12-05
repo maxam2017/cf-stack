@@ -82,6 +82,11 @@ Frontend／fullstack 保留 `ASSETS`，`/health` 與 `/api/*` 不得被 SPA fall
 `add` 不會轉換範本或覆寫應用程式碼。
 
 請閱讀產生的 `AGENTS.md`。`resources.json` 是標準資源設定來源。
+應用程式值使用 `cf-stack add secret NAME`、`cf-stack env set NAME --stdin`
+（或隱藏提示）、`npm run env:seal` 及提交的 `.env.age`。
+絕不以參數傳值、不印出值，也不繞過公開儲存庫防護。
+CI 身分是正式環境的 `AGE_KEY` secret，只能在明確核准下以
+`cf-stack env ci-key --yes` 建立。
 直接傳入 argv，不要把使用者輸入插入 shell 字串。
 提交前檢查 diff；setup 不會在既有儲存庫自動提交無關變更。
 觸發工作流程不等於成功，須確認執行結果與該 revision 的 `/health`。

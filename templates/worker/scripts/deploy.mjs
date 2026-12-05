@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
 import { authorizePlan } from "./safety.mjs";
 import { validateManifest, usesAssets } from "./manifest.mjs";
+import { isPublicName, readIdentity, readSealedValues, scanBuilt, sealedEnvExists } from "./env.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const manifest = validateManifest(JSON.parse(await readFile(new URL("../resources.json", import.meta.url), "utf8")));
@@ -13,23 +14,52 @@ for (const name of ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN", "TF_STATE_B
 }
 if (!/^[a-f0-9]{32}$/.test(env.CLOUDFLARE_ACCOUNT_ID) || !/^[a-z0-9-]{3,63}$/.test(env.TF_STATE_BUCKET)) throw new Error("Invalid backend configuration");
 if (env.GITHUB_REF !== "refs/heads/main") throw new Error("Production deployment is restricted to main");
-const runtimeEnv = { ...env, TF_IN_AUTOMATION: "true", TF_INPUT: "false", TF_VAR_cloudflare_account_id: env.CLOUDFLARE_ACCOUNT_ID, CF_STACK_DEPLOY: "1" };
-const buildEnv = { ...runtimeEnv };
-for (const key of ["CLOUDFLARE_API_TOKEN", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "CF_STACK_WORKER_SECRETS"]) delete buildEnv[key];
-let secretValues;
-try {
-  secretValues = JSON.parse(env.CF_STACK_WORKER_SECRETS || "{}");
-} catch {
-  throw new Error("WORKER_SECRETS is not valid JSON. Its contents are intentionally withheld.");
+
+const sealed = await sealedEnvExists(root);
+if (sealed && env.CF_STACK_WORKER_SECRETS) {
+  throw new Error("Both .env.age and WORKER_SECRETS are configured. Keep one source of truth; values are not logged.");
 }
-if (!secretValues || Array.isArray(secretValues) || typeof secretValues !== "object") throw new Error("WORKER_SECRETS must be a JSON object");
-for (const [key, value] of Object.entries(secretValues)) {
-  if (!/^[A-Z][A-Z0-9_]*$/.test(key) || key.startsWith("CF_STACK_") ||
-      (key === "ASSETS" && usesAssets(manifest.project.template)) ||
-      Object.hasOwn(manifest.resources, key) || typeof value !== "string") {
-    throw new Error("Invalid WORKER_SECRETS name, type, or binding conflict. Values are not logged.");
+let secretValues;
+const clientValues = {};
+if (sealed) {
+  const identities = await readIdentity();
+  if (!identities.length) throw new Error("Cannot decrypt .env.age: no age identity. Set the AGE_KEY production secret or restore your local key. __CF_STACK_DOCS__/environment.html");
+  let sealedValues;
+  try {
+    sealedValues = await readSealedValues(root, identities);
+  } catch {
+    throw new Error("Cannot decrypt .env.age with the available identity. Values are not logged.");
+  }
+  const declared = manifest.secrets ?? [];
+  const missing = declared.filter((name) => !sealedValues.has(name));
+  const undeclared = [...sealedValues.keys()].filter((name) => !isPublicName(name) && !declared.includes(name));
+  if (missing.length || undeclared.length) {
+    throw new Error(`Sealed env does not match resources.json. Missing: ${missing.join(", ") || "none"}; undeclared: ${undeclared.join(", ") || "none"}. Fix names, then run env:seal. __CF_STACK_DOCS__/environment.html`);
+  }
+  secretValues = Object.fromEntries(declared.map((name) => [name, sealedValues.get(name)]));
+  for (const [name, value] of sealedValues) if (isPublicName(name)) clientValues[name] = value;
+} else {
+  try {
+    secretValues = JSON.parse(env.CF_STACK_WORKER_SECRETS || "{}");
+  } catch {
+    throw new Error("WORKER_SECRETS is not valid JSON. Its contents are intentionally withheld.");
+  }
+  if (!secretValues || Array.isArray(secretValues) || typeof secretValues !== "object") throw new Error("WORKER_SECRETS must be a JSON object");
+  for (const [key, value] of Object.entries(secretValues)) {
+    if (!/^[A-Z][A-Z0-9_]*$/.test(key) || key.startsWith("CF_STACK_") ||
+        (key === "ASSETS" && usesAssets(manifest.project.template)) ||
+        Object.hasOwn(manifest.resources, key) || typeof value !== "string") {
+      throw new Error("Invalid WORKER_SECRETS name, type, or binding conflict. Values are not logged.");
+    }
   }
 }
+const runtimeEnv = { ...env, TF_IN_AUTOMATION: "true", TF_INPUT: "false", TF_VAR_cloudflare_account_id: env.CLOUDFLARE_ACCOUNT_ID, CF_STACK_DEPLOY: "1" };
+const buildEnv = { ...runtimeEnv };
+for (const key of ["CLOUDFLARE_API_TOKEN", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "CF_STACK_WORKER_SECRETS", "CF_STACK_AGE_KEY"]) delete buildEnv[key];
+delete runtimeEnv.CF_STACK_AGE_KEY;
+delete runtimeEnv.CF_STACK_WORKER_SECRETS;
+// Vite reads VITE_* from the process environment at build time; these are public by definition.
+for (const [name, value] of Object.entries(clientValues)) buildEnv[name] = value;
 buildEnv.CF_STACK_SECRET_NAMES = Object.keys(secretValues).join(",");
 runtimeEnv.CF_STACK_SECRET_NAMES = buildEnv.CF_STACK_SECRET_NAMES;
 function run(command, args, { capture = false, build = false } = {}) {
@@ -59,6 +89,8 @@ try {
   await writeFile(new URL("../.cf-stack/bindings.json", import.meta.url), JSON.stringify(outputs.cf_stack_bindings?.value ?? {}), { mode: 0o600 });
   run(process.execPath, ["scripts/migrate.mjs"]);
   run("npm", ["run", "build"], { build: true });
+  const leaks = await scanBuilt(root, secretValues);
+  if (leaks.length) throw new Error(`A server-only secret value appears in the build output (${leaks.join(", ")}). Remove it from client code before deploying.`);
   const secretArgs = [];
   if (Object.keys(secretValues).length) {
     await writeFile(new URL("../" + secretsPath, import.meta.url), JSON.stringify(secretValues), { mode: 0o600, flag: "wx" });

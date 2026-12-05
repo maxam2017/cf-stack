@@ -1,5 +1,25 @@
 # 發佈檢查清單
 
+## 0.3.0
+
+- 為產生的專案加入單一環境流程：`.env` 留在本機、`.env.age` 為 age 加密密文、
+  `.env.recipients` 公開，`.env.age.meta.json` 只記錄名稱。
+- `resources.json` 新增經驗證的 `secrets` 清單，驅動 `src/env.d.ts`、本機
+  `bindings.secret()` 綁定與部署驗證。
+- 新增 `cf-stack add secret` 與 `cf-stack env init|keygen|set|unset|seal|
+  unseal|check|show|ci-key`；值只能透過隱藏提示或 `--stdin` 傳入。
+- 產生的專案包含 `scripts/env.mjs` 與 `env:seal`、`env:unseal`、
+  `env:check`、`env:show` npm scripts，並以 `age-encryption` 為
+  devDependency。
+- CI 以正式環境 `AGE_KEY` secret 保存專案身分，在 runner 解密 `.env.age`、
+  以 mode-0600 JSON 檔傳遞伺服器值、以 `VITE_*` 建置、掃描建置洩漏並清理。
+- `.env.age` 與舊版 `WORKER_SECRETS` 互斥。沒有 `AGE_KEY` 時 `setup` 警告，
+  `setup --deploy` 拒絕。公開儲存庫除非明確傳入 `--allow-public`，否則拒絕。
+- 新增英文與繁體中文環境變數文件。
+- 0.3.0 之前產生的專案必須先更新產生的 manifest、型別、部署腳本、Cloudflare
+  設定與部署工作流程，才能宣告伺服器 secrets；CLI 會拒絕寫入舊專案無法讀取的
+  檔案。
+
 ## 0.2.1
 
 - Frontend 與 fullstack 範例頁面改用文件網站主題：Inter、JetBrains Mono、
@@ -42,6 +62,8 @@ Frontend／fullstack 須保留 `/health`，未知 API 回傳 JSON 404，
 
 測試 npm tarball，不只測原始碼：
 範本 `.github` 工作流程、隱藏檔、腳本、schema 及 CLI 執行檔都須包含在內。
+確認 `.env.example` 與 `scripts/env.mjs` 存在，且產生的專案在未安裝 cf-stack
+時仍能 seal／unseal。
 
 ## 實際環境驗證
 

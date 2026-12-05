@@ -45,6 +45,25 @@ D1 migrations belong in `migrations/<BINDING>/`. No schema is invented for you.
 Migration success followed by Worker deployment failure is not automatically
 rolled back. Keep migrations compatible with both application revisions.
 
+## Environment and secrets
+
+```sh
+npx cf-stack add secret API_KEY
+npx cf-stack env set API_KEY
+npx cf-stack env set VITE_APP_TITLE
+npm run env:seal
+git add .env.age .env.age.meta.json .env.recipients .env.example resources.json
+```
+
+`VITE_*` values become public browser code. Every other uppercase name is a
+Worker secret read as `c.env.NAME`. Never commit `.env`; `npm run env:unseal`
+restores it on another machine or after a fresh clone. `npm run env:check`
+reports drift, missing/undeclared names and build leaks without printing values.
+
+CI decrypts `.env.age` using the production `AGE_KEY` secret. Create it with
+`npx cf-stack env ci-key --yes`, then run `npm run env:seal` again and commit
+the updated recipients. Do not also set `WORKER_SECRETS`.
+
 ## Production
 
 Main automatically runs checks → Terraform plan/guard/apply → D1 migrations →
@@ -54,10 +73,6 @@ PR checks have no production credentials. Production is restricted to main.
 Terraform state is sensitive and lives in a private, per-project R2 bucket.
 That bucket is bootstrapped separately and is not deleted by `terraform destroy`.
 Never use `-lock=false`; do not put state or plan files into artifacts.
-
-Optional Worker secrets: set a JSON object in production `WORKER_SECRETS` via
-`gh secret set WORKER_SECRETS --env production` using stdin. Do not put secrets
-in resources.json, Terraform, shell arguments, or logs.
 
 See [agent instructions](AGENTS.md) and the
 [documentation](__CF_STACK_DOCS__/).

@@ -27,6 +27,8 @@ Do not remove these rules: the SPA must not shadow health checks or API 404s.
 
 Keep secrets and resource access on the server. `VITE_*` variables are public
 and bundled into browser code. Do not import server modules from client code.
+Server values are declared in `resources.json` and committed only as encrypted
+`.env.age`; follow the README environment flow.
 Use relative API paths; no CORS configuration or second backend service is
 needed for the included same-origin setup.
 

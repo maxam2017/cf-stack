@@ -86,6 +86,11 @@ fallback. Keep server bindings/secrets out of client source and `VITE_*` values.
 
 Read the generated `AGENTS.md`. `resources.json` is the standard resource source.
 Use direct argv invocation rather than interpolating user values into a shell.
+Application values use `cf-stack add secret NAME`, `cf-stack env set NAME
+--stdin` (or a hidden prompt), `npm run env:seal` and a committed `.env.age`.
+Never pass a value as an argument, print a value, or bypass the public-repository
+guard. The CI identity is the production `AGE_KEY` secret; create it only with
+explicit approval via `cf-stack env ci-key --yes`.
 Review diffs before committing. On existing repos, setup never auto-commits
 unrelated changes. A workflow trigger is not success: check its conclusion and
 the expected revision's `/health`. After the first verified deploy, setup sets

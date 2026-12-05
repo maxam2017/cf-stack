@@ -12,6 +12,7 @@ await writeFile(new URL("src/env.d.ts", root), [
   "  CF_STACK_REVISION: string;",
   ...(usesAssets(manifest.project.template) ? ["  ASSETS: Fetcher;"] : []),
   ...fields,
+  ...(manifest.secrets ?? []).map((name) => `  ${name}: string;`),
   "}",
   "",
 ].join("\n"));

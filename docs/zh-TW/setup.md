@@ -82,22 +82,18 @@ topic 都可辨識，之後會統一以 description 記錄。
 
 ## Environment 設定
 
-Secrets：
+部署 secrets：
 
 - `CLOUDFLARE_API_TOKEN`
 - `R2_ACCESS_KEY_ID`
 - `R2_SECRET_ACCESS_KEY`
-- 選用 `WORKER_SECRETS`：應用程式 secrets 的 JSON 物件。
+- 專案有 `.env.age` 時需要 `AGE_KEY`
 
-若應用程式 secret 需要型別，可新增自行維護的 `src/secrets.d.ts`：
-
-```ts
-interface Env {
-  API_KEY: string;
-}
-```
-
-此宣告會合併至產生的 Env 欄位，不必修改產生檔案。
+應用程式值請使用[環境變數流程](environment.md)。以
+`cf-stack add secret NAME` 宣告伺服器名稱、填入 `.env`、執行
+`npm run env:seal`，並提交 `.env.age` 與 `.env.recipients`。`AGE_KEY` 是正式
+環境身分，密封後以 `cf-stack env ci-key --yes` 建立。若 `.env.age` 存在但沒有
+`AGE_KEY`，setup 會警告，`--deploy` 會拒絕。不要同時設定 `WORKER_SECRETS`。
 
 Variables：
 

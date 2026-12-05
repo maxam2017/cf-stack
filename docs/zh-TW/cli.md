@@ -80,11 +80,46 @@ cf-stack add d1 --binding DB
 cf-stack add kv --binding CACHE --name my-explicit-cache-name
 cf-stack add r2 --binding FILES
 cf-stack add cron --schedule "0 * * * *"
+cf-stack add secret API_KEY
 ```
 
 只修改本機檔案。相同的綁定、類型與名稱不會重複修改；衝突時失敗。
 D1 會建立空的 migrations 目錄，不會自動產生資料表結構。
 產生的型別會同步更新，自訂 `.tf` 檔案不受影響。
+
+`add secret NAME` 會在 `resources.json` 宣告僅限伺服器的值。名稱須為大寫，
+不能以 `CF_STACK_` 或 `VITE_` 開頭、不能與綁定衝突，web 範本保留 `ASSETS`。
+指令會更新產生的型別與本機綁定，但不會儲存任何值。
+
+## env
+
+完整復原與輪替流程請見[環境變數與 secrets](environment.md)；
+完整專案範例請見[完整教學](tutorial.md)。
+
+```sh
+cf-stack env init [--recipient age1...] [--allow-public]
+cf-stack env keygen [--dry-run]
+cf-stack env set NAME [--stdin]
+cf-stack env unset NAME
+cf-stack env seal [--dry-run] [--allow-public]
+cf-stack env unseal [--force] [--dry-run]
+cf-stack env check [--built]
+cf-stack env show
+cf-stack env ci-key --repo owner/name [--allow-public] --yes
+```
+
+`init` 為離線且選用：建立 `.env.example`、env npm scripts 與
+`.env.recipients`，若無私密 age 身分則建立一個。既有檔案與身分不會被覆蓋。
+`seal` 將 `.env` 加密為 `.env.age`；`unseal` 還原 `.env`。`set` 只接受隱藏
+提示或 stdin，值不會成為 CLI 旗標。`check` 以名稱回報差異、缺少/未宣告名稱
+與建置洩漏。`show` 列出名稱與範圍。
+
+`ci-key` 透過 `gh` stdin 把新的專案專屬私密身分寫入正式環境 `AGE_KEY`，加入
+其 recipient，且需要 `--yes`。它需要 setup 建立的 production environment，
+私鑰不會留在本機，也絕不改用 repository secrets。之後請執行
+`npm run env:seal`，讓 CI recipient 能解密。
+
+公開儲存庫除非明確傳入 `--allow-public`，否則 `init`、`seal` 與 `ci-key` 會拒絕。
 
 ## status / doctor
 

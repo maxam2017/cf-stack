@@ -41,12 +41,14 @@ export async function setupPlan({ directory = process.cwd(), account, repo, depl
   requireValue(/^[a-f0-9]{32}$/.test(account ?? ""), "setup requires a Cloudflare --account ID (32 lowercase hex characters)");
   requireValue(/^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(repo ?? ""), "setup requires --repo owner/name");
   const bucket = `${manifest.project.name}-tfstate-${manifest.project.id.slice(0, 8)}`;
+  const envSealed = await access(join(root, ".env.age")).then(() => true, () => false);
   const targets = { projectId: manifest.project.id, account, repo, bucket, visibility: manifest.project.visibility };
   if (saved && Object.entries(targets).some(([key, value]) => saved[key] !== value)) {
     throw new StackError("SETUP_TARGET_CHANGED", "Setup journal belongs to different targets. Refusing to retarget credentials or adopt resources. Follow the recovery guide.", { exitCode: 3 });
   }
   return {
     directory: root, ...targets, permissions: deploymentPermissions(manifest), deploy,
+    envSealed,
     steps: [
       "Check pinned cf, Terraform, GitHub authentication and environment support",
       `Create/verify owned GitHub repository ${repo} (${targets.visibility})`,
@@ -64,6 +66,7 @@ export async function setupPlan({ directory = process.cwd(), account, repo, depl
       "Credentials are not stored in the local setup journal.",
       "Account API token creation needs Account API Tokens: Edit. If OAuth login does not grant it, set CF_STACK_BOOTSTRAP_TOKEN.",
       "The production guard uses Actions minutes. Running guards expire; interrupted queued guards may need recovery/cancellation.",
+      ...(envSealed ? ["`.env.age` is present. Set the production AGE_KEY secret with `cf-stack env ci-key --yes` before the first deployment."] : []),
     ],
   };
 }
@@ -252,6 +255,12 @@ export async function setupProject(options, dependencies = {}) {
           throw new StackError("SECRET_CONFLICT", "Production already contains deployment credentials not recorded in this journal. Nothing was overwritten.", { exitCode: 3 });
         }
         const names = new Set(secrets.map((secret) => secret.name));
+        if (plan.envSealed && !names.has("AGE_KEY")) {
+          if (options.deploy) {
+            throw new StackError("AGE_KEY_MISSING", "This project has .env.age but the production AGE_KEY secret is missing. Run cf-stack env ci-key --yes before deploying.", { exitCode: 4, guide: "environment" });
+          }
+          progress("warning: .env.age is present but production AGE_KEY is not set; run cf-stack env ci-key --yes before deployment.");
+        }
         const remoteTokens = Object.keys(journal.tokens).length ? await listTokens() : [];
         for (const [kind, token] of Object.entries(journal.tokens)) {
           const required = kind === "state" ? ["R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY"] : ["CLOUDFLARE_API_TOKEN"];

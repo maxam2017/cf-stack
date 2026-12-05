@@ -1,6 +1,7 @@
 import { parseArgs } from "node:util";
+import { readFile, writeFile } from "node:fs/promises";
 import { resolve, join } from "node:path";
-import { createProject, addResource, loadProject } from "./project.mjs";
+import { createProject, addResource, addSecret, loadProject } from "./project.mjs";
 import { readJson } from "./files.mjs";
 import { run } from "./process.mjs";
 import { StackError, requireValue, DOCS, VERSION } from "./errors.mjs";
@@ -23,6 +24,11 @@ export const options = {
   name: { type: "string" },
   account: { type: "string" },
   repo: { type: "string" },
+  recipient: { type: "string", multiple: true },
+  stdin: { type: "boolean" },
+  force: { type: "boolean" },
+  "allow-public": { type: "boolean" },
+  built: { type: "boolean" },
   install: { type: "boolean" },
   setup: { type: "boolean" },
   deploy: { type: "boolean" },
@@ -31,7 +37,8 @@ export const options = {
 const commands = {
   create: "Create a Worker, Hono backend, React frontend or fullstack project. Interactive mode offers setup afterwards.",
   setup: "Provision Cloudflare/GitHub setup. Requires --yes; --deploy additionally permits initial commit/push.",
-  add: "Add kv, d1, r2, or cron to local files only.",
+  add: "Add kv, d1, r2, cron, or secret to local files only.",
+  env: "Manage .env, age encryption, environment checks and the CI key. Never prints values.",
   status: "Read local setup progress without accessing cloud accounts.",
   doctor: "Check local prerequisites without reading credentials or accessing cloud accounts.",
 };
@@ -44,6 +51,16 @@ cf-stack create [name] [--directory path] [--visibility private|public]
 cf-stack setup  [--directory path] --account id --repo owner/name [--yes] [--deploy]
 cf-stack add    kv|d1|r2 --binding NAME [--name resource-name] [--directory path]
 cf-stack add    cron --schedule "*/5 * * * *" [--directory path]
+cf-stack add    secret NAME [--directory path]
+cf-stack env    init [--recipient age1...] [--allow-public] [--directory path]
+cf-stack env    keygen [--dry-run] [--directory path]
+cf-stack env    set NAME [--stdin] [--directory path]
+cf-stack env    unset NAME [--directory path]
+cf-stack env    seal [--dry-run] [--allow-public] [--directory path]
+cf-stack env    unseal [--force] [--dry-run] [--directory path]
+cf-stack env    check [--built] [--directory path]
+cf-stack env    show [--directory path]
+cf-stack env    ci-key [--repo owner/name] [--allow-public] --yes [--directory path]
 cf-stack status [--directory path]
 cf-stack doctor [--directory path]
 
@@ -57,6 +74,7 @@ Authenticate with npx cf auth login --use-keyring.
 If account-token permissions are missing, use CF_STACK_BOOTSTRAP_TOKEN.
 Secrets are never accepted as flags or returned in JSON.
 Bindings are code names (env.DB). Cloudflare resource names are generated separately.
+Environment: .env is local, .env.age is committed ciphertext, .env.recipients is public.
 
 Documentation: ${DOCS}/cli.html
 `;
@@ -89,6 +107,7 @@ export async function main(args, io = {}) {
     create: ["visibility", "template", "resource", "schedule", "install", "setup", "deploy", "account", "repo"],
     setup: ["account", "repo", "deploy"],
     add: ["binding", "name", "schedule"],
+    env: ["recipient", "stdin", "force", "allow-public", "built", "repo"],
     status: [],
     doctor: [],
   };
@@ -101,6 +120,11 @@ export async function main(args, io = {}) {
     const value = await prompts[kind](config);
     if (prompts.isCancel(value)) throw new StackError("CANCELLED", "Operation cancelled.", { exitCode: 2 });
     return value;
+  };
+  const readStdin = async () => {
+    const chunks = [];
+    for await (const chunk of process.stdin) chunks.push(chunk);
+    return Buffer.concat(chunks).toString("utf8").replace(/\r?\n$/, "");
   };
   const dryRun = Boolean(values["dry-run"]);
   const directory = resolve(values.directory ?? process.cwd());
@@ -135,10 +159,73 @@ export async function main(args, io = {}) {
     emit({ tools, authenticated: "not-checked", remoteChanges: false });
     return;
   }
+  if (command === "env") {
+    const sub = positionals[1];
+    const arity = { init: 2, keygen: 2, seal: 2, unseal: 2, check: 2, show: 2, set: 3, unset: 3, "ci-key": 2 };
+    requireValue(Object.hasOwn(arity, sub ?? ""), "Usage: cf-stack env init|keygen|seal|unseal|check|show|set|unset|ci-key");
+    requireValue(positionals.length === arity[sub], `cf-stack env ${sub} accepts ${arity[sub] - 2} positional argument(s)`);
+    const commandsModule = await import("./env-commands.mjs");
+    let data;
+    let nextActions = [];
+    if (sub === "init") {
+      data = await commandsModule.initEnv({ directory, recipients: values.recipient ?? [], allowPublic: Boolean(values["allow-public"]), dryRun });
+      nextActions = ["Add values to .env; never commit it", "npm run env:seal", "git add .env.age .env.recipients .env.example resources.json"];
+    } else if (sub === "keygen") {
+      data = await commandsModule.keygen({ directory, dryRun });
+      nextActions = data.dryRun ? [] : ["Add the recipient to .env.recipients or run cf-stack env init", "Back up the identity file in your password manager"];
+    } else if (sub === "seal") {
+      data = await commandsModule.sealProject({ directory, dryRun, allowPublic: Boolean(values["allow-public"]) });
+      nextActions = ["git add .env.age .env.age.meta.json", "Commit the sealed environment; never commit .env"];
+    } else if (sub === "unseal") {
+      data = await commandsModule.unsealProject({ directory, force: Boolean(values.force), dryRun });
+      nextActions = data.dryRun ? [] : ["npm run dev", "npm run env:check"];
+    } else if (sub === "check") {
+      data = await commandsModule.checkProject({ directory, built: Boolean(values.built) });
+      if (!data.ok) throw new StackError("ENV_CHECK_FAILED", "Environment check found errors. Values are not included in this report.", { exitCode: 1, details: data, guide: "environment" });
+      nextActions = data.warnings.length ? ["Resolve the warnings, then rerun npm run env:check"] : [];
+    } else if (sub === "show") {
+      data = await commandsModule.showProject({ directory });
+    } else if (sub === "set") {
+      const name = positionals[2];
+      let value;
+      if (values.stdin) value = await readStdin();
+      else if (interactive) value = await ask("password", { message: `Value for ${name} (input hidden):` });
+      else throw new StackError("MISSING_VALUE", "Provide the value on stdin with --stdin; values are never accepted as flags.", { exitCode: 2, guide: "environment" });
+      data = await commandsModule.setValue({ directory, name, value, dryRun });
+      nextActions = ["npm run env:seal", "Commit .env.age, never .env"];
+    } else if (sub === "unset") {
+      data = await commandsModule.unsetValue({ directory, name: positionals[2], dryRun });
+      nextActions = ["npm run env:seal", "If a server secret was removed, update code that reads it"];
+    } else {
+      let yes = values.yes;
+      if (!dryRun && !yes && interactive) {
+        yes = await ask("confirm", { message: "Store this project's CI age key as the production AGE_KEY secret?", initialValue: false });
+      }
+      data = await commandsModule.ciKey({ directory, repo: values.repo, yes: Boolean(yes), allowPublic: Boolean(values["allow-public"]), dryRun });
+      nextActions = ["Run npm run env:seal so the CI recipient can decrypt", "Commit .env.age and .env.recipients"];
+    }
+    emit(data, nextActions);
+    return;
+  }
   if (command === "add") {
-    requireValue(positionals.length === 2, "Usage: cf-stack add kv|d1|r2|cron");
+    requireValue(positionals.length === 2 || (positionals[1] === "secret" && positionals.length === 3), "Usage: cf-stack add kv|d1|r2|cron|secret");
     const type = positionals[1];
-    requireValue(["kv", "d1", "r2", "cron"].includes(type), "Resource type must be kv, d1, r2, or cron");
+    requireValue(["kv", "d1", "r2", "cron", "secret"].includes(type), "Resource type must be kv, d1, r2, cron, or secret");
+    if (type === "secret") {
+      requireValue(!values.binding && !values.name && !values.schedule, "add secret does not accept --binding, --name, or --schedule");
+      const data = await addSecret({ directory, name: positionals[2], dryRun });
+      if (!dryRun) {
+        const example = join(directory, ".env.example");
+        const current = await readFile(example, "utf8").catch(() => undefined);
+        if (current !== undefined) {
+          const { setEnvLine } = await import("./envfile.mjs");
+          const updated = setEnvLine(current, positionals[2], "");
+          if (updated !== current) await writeFile(example, updated);
+        }
+      }
+      emit(data, [`cf-stack env set ${positionals[2]}`, "npm run env:seal", `Read it as c.env.${positionals[2]}`]);
+      return;
+    }
     let binding = values.binding;
     let schedule = values.schedule?.[0];
     requireValue((values.schedule?.length ?? 0) <= 1, "add cron accepts one --schedule");

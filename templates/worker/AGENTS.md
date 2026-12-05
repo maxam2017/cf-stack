@@ -48,8 +48,17 @@ Setup reads `CF_STACK_BOOTSTRAP_TOKEN` (Account API Tokens: Edit) from the local
 environment only. Never add it to the repo, workflow, arguments or JSON output;
 revoke it when credential rotation no longer needs it.
 
-Application secrets can be stored as a JSON object in the production environment
-secret `WORKER_SECRETS`. Send it using stdin, not command-line arguments.
+Application values use the committed environment workflow. Declare a server
+name with `cf-stack add secret NAME`, set it with `cf-stack env set NAME`
+(hidden prompt or `--stdin`), then run `npm run env:seal` and commit `.env.age`
+with `.env.recipients`. Never commit `.env` or pass values as flags.
+`npm run env:unseal` restores local values; `npm run env:check` reports drift
+and build leaks by name. `VITE_*` values are public browser code.
+
+CI decrypts `.env.age` with the production `AGE_KEY` secret. Create it with
+`cf-stack env ci-key --yes`, then reseal and commit. `.env.age` and
+`WORKER_SECRETS` must not both be configured. Typed access comes from
+`resources.json`; do not hand-edit generated types.
 
 On failure, report the error code, completed steps and documentation URL.
 Resume setup rather than deleting/recreating data. Terraform delete/replace is

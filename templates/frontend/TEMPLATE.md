@@ -24,5 +24,7 @@ required by setup even if there are no application resources.
 
 Only the Worker can access KV/D1/R2 and secrets. Never put secrets in client
 source or `VITE_*` variables: those variables become public browser code.
+Server values are declared in `resources.json` and committed only as encrypted
+`.env.age`; follow the README environment flow.
 Use the fullstack template for an example Hono API. Authentication is not
 preconfigured.

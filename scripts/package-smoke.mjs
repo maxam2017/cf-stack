@@ -28,11 +28,16 @@ async function verifyTemplate(bin, template) {
   assert.equal(added.ok, true);
   const preview = JSON.parse(run(bin, ["setup", "--directory", project, "--account", "a".repeat(32), "--repo", "tester/packed-worker", "--dry-run", "--json"]));
   assert.equal(preview.data.remoteChanges, false);
-  for (const path of [".github/workflows/deploy.yml", ".github/workflows/setup-guard.yml", ".gitignore", ".dev.vars.example", "AGENTS.md", "scripts/manifest.mjs", "scripts/setup-guard.mjs", "resources.schema.json"]) {
+  for (const path of [".github/workflows/deploy.yml", ".github/workflows/setup-guard.yml", ".gitignore", ".env.example", "AGENTS.md", "scripts/manifest.mjs", "scripts/env.mjs", "scripts/setup-guard.mjs", "resources.schema.json"]) {
     await access(join(project, path));
   }
+  const pkg = JSON.parse(await readFile(join(project, "package.json"), "utf8"));
+  for (const script of ["env:seal", "env:unseal", "env:check", "env:show"]) assert.ok(pkg.scripts[script], `missing ${script}`);
+  assert.ok(pkg.devDependencies["age-encryption"]);
+  assert.match(await readFile(join(project, ".github/workflows/deploy.yml"), "utf8"), /AGE_KEY/);
   const config = await readFile(join(project, "cloudflare.config.ts"), "utf8");
   assert.match(config, /CF_STACK_DEPLOY/);
+  assert.match(config, /bindings\.secret\(\)/);
   assert.match(await readFile(join(project, ".github/workflows/deploy.yml"), "utf8"), /queue: max/);
   assert.doesNotMatch(await readFile(join(project, "README.md"), "utf8"), /__PROJECT_NAME__|__CF_STACK_DOCS__/);
   await access(join(project, "TEMPLATE.md"));

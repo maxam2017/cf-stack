@@ -42,13 +42,18 @@ Frontend／fullstack 保留 `ASSETS` 綁定。
     "DB": { "type": "d1", "name": "my-service-d1-91be07" },
     "CACHE": { "type": "kv", "name": "my-service-kv-a3f82c" }
   },
-  "crons": ["*/5 * * * *"]
+  "crons": ["*/5 * * * *"],
+  "secrets": ["API_KEY"]
 }
 ```
 
 請保持 `project.id` 不變。Terraform 直接透過 `for_each` 讀取 JSON，
 正式環境不執行產生器。Terraform 輸出 `cf_stack_bindings`，
 部署腳本再寫入 gitignored 的綁定 ID，供 `cloudflare.config.ts` 使用。
+
+`secrets` 只列出僅限伺服器的名稱，絕不含值。`add secret` 與
+[環境變數流程](environment.md)會維護此欄位。名稱須為大寫，不能以
+`CF_STACK_` 或 `VITE_` 開頭，也不能與綁定衝突。web 範本保留 `ASSETS`。
 
 綁定鍵值也是 Terraform 位址，重新命名可能導致刪除及重建。
 若要刻意修改邏輯名稱，請先審查 plan、私下備份 state，再執行 Terraform state move。

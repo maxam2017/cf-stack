@@ -83,7 +83,8 @@ CI 仍需 `package-lock.json`。其他套件管理工具可啟動 cf-stack，
 
 Secrets 放在 Worker environment，不放在前端程式碼。
 `VITE_*` 變數會公開並寫入前端 bundle，請勿放入 secrets，
-也不要從前端匯入伺服器端模組。
+也不要從前端匯入伺服器端模組。以 `cf-stack add secret NAME` 宣告伺服器名稱，
+再依[環境變數流程](environment.md)填入並密封值。
 
 選擇的範本記錄在 resources.json 的 `project.template`。
 沒有此欄位的舊版專案視為 worker。

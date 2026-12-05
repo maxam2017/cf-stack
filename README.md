@@ -63,6 +63,8 @@ node bin/cf-stack.js create my-service
 - Terraform provisioning, private per-project R2 state, lockfile backend.
 - `cf` bootstrap, version-pinned development and deployment.
 - GitHub production environment secrets, main-only automatic deployment.
+- One `.env` for local values; public `VITE_*` values and server-only secrets
+  are committed as age-encrypted `.env.age` and restored with a backed-up key.
 - Shared queued production guard so credential rotation and Deploy never overlap.
 - Automatic D1 migrations, destructive Terraform plan guard, revision smoke test.
 - Resumable setup with nonsecret ownership/progress metadata.
@@ -117,5 +119,6 @@ Deployment tokens may affect other projects in the account. R2's free allowance
 is not a spending cap. Setup does not enable billing or change plans.
 Never disable locks, publish state, or auto-delete data to recover a failure.
 
-[Quick start](docs/getting-started.md) · [CLI](docs/cli.md) ·
-[Security](docs/security.md) · [Recovery](docs/troubleshooting.md)
+[Quick start](docs/getting-started.md) · [Tutorial](docs/tutorial.md) ·
+[CLI](docs/cli.md) · [Security](docs/security.md) ·
+[Recovery](docs/troubleshooting.md)

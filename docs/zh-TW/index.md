@@ -18,8 +18,9 @@ fullstack [範本](templates.md)。
 
 | 元件 | 用途 |
 | --- | --- |
-| `resources.json` | 資源名稱、類型、Worker 綁定與 Cron 設定 |
+| `resources.json` | 資源名稱、類型、Worker 綁定、secrets 與 Cron 設定 |
 | Terraform | 管理應用程式的 KV、D1 與 R2 資源 |
+| `.env.age` | age 加密的公開值與伺服器值 |
 | `cf` | 初始設定、本機開發與 Worker 部署 |
 | GitHub Actions | main 分支檢查、plan/apply、資料庫遷移、部署與健康檢查 |
 | cf-stack | 建立專案、新增資源及可續接的初始設定 |
@@ -34,6 +35,8 @@ fullstack [範本](templates.md)。
 Setup 會記錄完成的步驟，失敗後可繼續執行。
 
 - [快速開始](getting-started.md)
+- [完整教學](tutorial.md)
+- [環境變數與 secrets](environment.md)
 - [代理程式操作規範](agents.md)
 - [安全與費用](security.md)
 

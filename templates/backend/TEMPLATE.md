@@ -11,7 +11,9 @@ npm run dev
 The Cloudflare Vite plugin runs the API in the local Workers runtime and reloads
 changed server code. Process-local memory may reset on reload.
 Bindings are available as `c.env.DB`, `c.env.CACHE`, etc., after adding resources.
-`npm test` exercises the Hono routes without cloud access.
+Server secrets become `c.env.API_KEY` after `cf-stack add secret API_KEY` and the
+encrypted environment workflow in README.md. `npm test` exercises the Hono
+routes without cloud access.
 
 Authentication, request validation, an ORM and OpenAPI generation are not
 preconfigured. Add and review these according to your API's requirements.

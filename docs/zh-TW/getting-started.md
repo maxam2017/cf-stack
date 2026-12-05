@@ -1,5 +1,7 @@
 # 快速開始
 
+完整專案流程（含 secrets、CI 與復原）請見[完整教學](tutorial.md)。
+
 ## 環境需求
 
 - macOS 或 Linux；Node.js **22.23+**，或受支援的較新 LTS 版本。
@@ -85,3 +87,18 @@ npm run check
 
 新增服務類型後，須先重新執行 setup 更新部署 token，再 push。
 完成設定後，push 到 main 會自動部署。
+
+## 新增 secret
+
+```sh
+npx cf-stack env init
+npx cf-stack add secret API_KEY
+npx cf-stack env set API_KEY
+npm run env:seal
+git add .env.age .env.age.meta.json .env.recipients .env.example resources.json
+```
+
+`env init` 也會建立你的私密 age 身分，請備份。`.env` 只留在本機，
+`.env.age` 是提交的密文，`VITE_*` 值則為公開。
+CI 請執行 `npx cf-stack env ci-key --yes` 後重新密封。
+詳見[環境變數與 secrets](environment.md)。

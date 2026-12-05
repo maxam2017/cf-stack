@@ -1,7 +1,7 @@
 import { readdir, readFile, writeFile, mkdir, lstat } from "node:fs/promises";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createManifest, withResource, validateManifest, BindingConflictError, TEMPLATES, usesAssets } from "./manifest.mjs";
+import { createManifest, withResource, withSecret, withoutSecret, validateManifest, BindingConflictError, TEMPLATES, usesAssets } from "./manifest.mjs";
 import { templateCatalog } from "./templates.mjs";
 import { atomicJson, readJson, withLock } from "./files.mjs";
 import { requireValue, StackError, DOCS } from "./errors.mjs";
@@ -47,10 +47,14 @@ export const resourceSchema = {
       },
     },
     crons: { type: "array", uniqueItems: true, items: { type: "string", maxLength: 128 } },
+    secrets: {
+      type: "array", uniqueItems: true,
+      items: { type: "string", pattern: "^(?!CF_STACK_)(?!VITE_)[A-Z][A-Z0-9_]{0,62}$" },
+    },
   },
   allOf: [{
     if: { properties: { project: { required: ["template"], properties: { template: { enum: ["frontend", "fullstack"] } } } } },
-    then: { properties: { resources: { propertyNames: { not: { const: "ASSETS" } } } } },
+    then: { properties: { resources: { propertyNames: { not: { const: "ASSETS" } } }, secrets: { items: { not: { const: "ASSETS" } } } } },
   }],
 };
 
@@ -108,6 +112,7 @@ export async function writeTypes(root, manifest) {
     "interface Env {", "  CF_STACK_PROJECT_ID: string;", "  CF_STACK_REVISION: string;",
     ...(usesAssets(manifest.project.template) ? ["  ASSETS: Fetcher;"] : []),
     ...Object.entries(manifest.resources).map(([binding, item]) => `  ${binding}: ${types[item.type]};`),
+    ...(manifest.secrets ?? []).map((name) => `  ${name}: string;`),
     "}", "",
   ].join("\n"));
 }
@@ -126,7 +131,7 @@ async function reconcileResources(root, manifest) {
   await writeTypes(root, manifest);
 }
 
-export async function createProject({ name, directory, visibility = "private", template = "worker", resources = [], crons = [], dryRun = false }) {
+export async function createProject({ name, directory, visibility = "private", template = "worker", resources = [], crons = [], secrets = [], dryRun = false }) {
   requireValue(TEMPLATES.includes(template), `--template must be ${TEMPLATES.join(", ")}`);
   let manifest;
   try {
@@ -136,6 +141,7 @@ export async function createProject({ name, directory, visibility = "private", t
       requireValue(type && binding && !extra, "--resource must be type:BINDING, for example d1:DB");
       manifest = withResource(manifest, type, binding);
     }
+    for (const secret of secrets) manifest = withSecret(manifest, secret);
     manifest = validateManifest({ ...manifest, crons });
   } catch (error) {
     throw manifestFailure(error);
@@ -150,6 +156,7 @@ export async function createProject({ name, directory, visibility = "private", t
   await mkdir(root); // Exclusive target creation; never overwrite an existing directory.
   await copyTemplates(root, name, template);
   await writeFile(join(root, "scripts/manifest.mjs"), await readFile(new URL("./manifest.mjs", import.meta.url)));
+  await writeFile(join(root, "scripts/env.mjs"), await readFile(new URL("./envfile.mjs", import.meta.url)));
   await atomicJson(join(root, "resources.json"), manifest);
   await atomicJson(join(root, "resources.schema.json"), resourceSchema);
   await reconcileResources(root, manifest);
@@ -187,6 +194,56 @@ export async function addResource({ directory = process.cwd(), type, binding, na
       if (!unchanged) await atomicJson(join(root, "resources.json"), updated);
     }
     return { dryRun, directory: root, unchanged, type, binding, resource: updated.resources[binding], crons: updated.crons, remoteChanges: false };
+  };
+  return dryRun ? apply() : withLock(root, "project", apply);
+}
+
+async function assertSecretSupport(root) {
+  // Projects scaffolded before 0.3.0 reject unknown manifest fields in their
+  // own scripts/manifest.mjs. Refuse instead of writing a manifest that their
+  // build cannot read.
+  const script = await readFile(join(root, "scripts/manifest.mjs"), "utf8").catch(() => "");
+  if (!script.includes("secrets")) {
+    throw new StackError("ENV_UPGRADE_REQUIRED", "This project was generated before 0.3.0 and its scripts do not support declared secrets. Create a new project, or update scripts/manifest.mjs, scripts/types.mjs, scripts/deploy.mjs, cloudflare.config.ts and the deploy workflow from the current template.", { exitCode: 4, guide: "environment" });
+  }
+}
+
+export async function addSecret({ directory = process.cwd(), name, dryRun = false }) {
+  const root = resolve(directory);
+  await loadProject(root); // Never create lock metadata outside a valid project.
+  await assertSecretSupport(root);
+  const apply = async () => {
+    const manifest = await loadProject(root);
+    let updated;
+    let unchanged = false;
+    try {
+      requireValue(name, "add secret requires a NAME");
+      unchanged = (manifest.secrets ?? []).includes(name);
+      updated = unchanged ? manifest : withSecret(manifest, name);
+    } catch (error) {
+      throw manifestFailure(error);
+    }
+    if (!dryRun) {
+      await writeTypes(root, updated);
+      if (!unchanged) await atomicJson(join(root, "resources.json"), updated);
+    }
+    return { dryRun, directory: root, unchanged, name, secrets: updated.secrets ?? [], remoteChanges: false };
+  };
+  return dryRun ? apply() : withLock(root, "project", apply);
+}
+
+export async function removeSecret({ directory = process.cwd(), name, dryRun = false }) {
+  const root = resolve(directory);
+  await loadProject(root);
+  const apply = async () => {
+    const manifest = await loadProject(root);
+    const unchanged = !(manifest.secrets ?? []).includes(name);
+    const updated = unchanged ? manifest : withoutSecret(manifest, name);
+    if (!dryRun && !unchanged) {
+      await writeTypes(root, updated);
+      await atomicJson(join(root, "resources.json"), updated);
+    }
+    return { dryRun, directory: root, unchanged, name, secrets: updated.secrets ?? [], remoteChanges: false };
   };
   return dryRun ? apply() : withLock(root, "project", apply);
 }

@@ -1,5 +1,8 @@
 # Quick start
 
+For a complete project walkthrough, including secrets, CI and recovery, see
+the [end-to-end tutorial](tutorial.md).
+
 ## Prerequisites
 
 - macOS or Linux; Node.js **22.23+**, or a supported newer LTS.
@@ -86,3 +89,18 @@ npm run check
 
 If adding a new service category, rerun setup to update the deployment token
 before pushing. After setup, main pushes deploy automatically.
+
+## Add a secret
+
+```sh
+npx cf-stack env init
+npx cf-stack add secret API_KEY
+npx cf-stack env set API_KEY
+npm run env:seal
+git add .env.age .env.age.meta.json .env.recipients .env.example resources.json
+```
+
+`env init` also creates your private age identity; back it up. `.env` stays
+local, `.env.age` is committed ciphertext, and `VITE_*` values are public.
+For CI, run `npx cf-stack env ci-key --yes` and reseal. See
+[Environment and secrets](environment.md).

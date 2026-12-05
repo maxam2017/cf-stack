@@ -10,9 +10,14 @@
     "typecheck": "node scripts/types.mjs && tsc --noEmit",
     "check": "npm run test && npm run typecheck && npm run build",
     "deploy": "node scripts/deploy.mjs",
-    "migrate:local": "node scripts/migrate.mjs --local"
+    "migrate:local": "node scripts/migrate.mjs --local",
+    "env:seal": "node scripts/env.mjs seal",
+    "env:unseal": "node scripts/env.mjs unseal",
+    "env:check": "node scripts/env.mjs check",
+    "env:show": "node scripts/env.mjs show"
   },
   "devDependencies": {
+    "age-encryption": "^0.3.1",
     "cf": "1.0.0-rc.7",
     "@cloudflare/vite-plugin": "2.0.0-rc.9",
     "@cloudflare/workers-types": "5.20261203.1",

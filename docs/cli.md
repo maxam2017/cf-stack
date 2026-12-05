@@ -81,11 +81,50 @@ cf-stack add d1 --binding DB
 cf-stack add kv --binding CACHE --name my-explicit-cache-name
 cf-stack add r2 --binding FILES
 cf-stack add cron --schedule "0 * * * *"
+cf-stack add secret API_KEY
 ```
 
 Local changes only. The same binding/type/name is an idempotent no-op.
 Conflicting bindings fail. D1 gets an empty migrations directory, not an
 invented schema. Generated types are reconciled; custom `.tf` files are untouched.
+
+`add secret NAME` declares a server-only value in `resources.json`. The name
+must be uppercase, cannot start with `CF_STACK_` or `VITE_`, cannot collide with
+a binding, and `ASSETS` is reserved in web templates. It updates generated
+types and local bindings but never stores a value.
+
+## env
+
+See [Environment and secrets](environment.md) for the complete recovery and
+rotation flow, or the [end-to-end tutorial](tutorial.md) for a worked project.
+
+```sh
+cf-stack env init [--recipient age1...] [--allow-public]
+cf-stack env keygen [--dry-run]
+cf-stack env set NAME [--stdin]
+cf-stack env unset NAME
+cf-stack env seal [--dry-run] [--allow-public]
+cf-stack env unseal [--force] [--dry-run]
+cf-stack env check [--built]
+cf-stack env show
+cf-stack env ci-key --repo owner/name [--allow-public] --yes
+```
+
+`init` is offline and opt-in: it scaffolds `.env.example`, env npm scripts and
+`.env.recipients`, and creates a private age identity if none exists. Existing
+files and identities are never overwritten. `seal` encrypts `.env` to
+`.env.age`; `unseal` restores `.env`. `set` reads a hidden prompt or stdin, so
+values are never CLI flags. `check` reports drift, missing/undeclared names and
+build leaks using names only. `show` lists names and scope.
+
+`ci-key` writes a new project-specific private identity to the production
+`AGE_KEY` secret through `gh` stdin, adds its recipient and requires `--yes`.
+It requires the production environment created by setup, never stores the
+private key locally and never falls back to repository secrets. Run
+`npm run env:seal` afterwards so the CI recipient can decrypt.
+
+Public repositories are refused by `init`, `seal` and `ci-key` unless
+`--allow-public` is explicit.
 
 ## status / doctor
 

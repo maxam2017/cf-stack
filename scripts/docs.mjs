@@ -12,7 +12,9 @@ const { version } = JSON.parse(await readFile(join(root, "package.json"), "utf8"
 const base = process.env.DOCS_BASE ?? "/cf-stack/";
 if (!/^\/[a-zA-Z0-9/_-]*\/$/.test(base) && base !== "/") throw new Error("DOCS_BASE must be an absolute path ending with /");
 const pages = [
-  ["index", "Overview"], ["getting-started", "Quick start"], ["templates", "Templates"], ["cli", "CLI reference"],
+  ["index", "Overview"], ["getting-started", "Quick start"], ["tutorial", "End-to-end tutorial"],
+  ["templates", "Templates"], ["cli", "CLI reference"],
+  ["environment", "Environment & secrets"],
   ["agents", "For agents"], ["resources", "Resources & migrations"], ["setup", "Cloud setup"],
   ["production-guard", "Production coordination"],
   ["state", "Terraform state"], ["destructive-changes", "Destructive changes"],
@@ -30,7 +32,7 @@ const locales = [
   },
   {
     lang: "zh-TW", prefix: "zh-TW/", label: "繁體中文",
-    titles: ["概覽", "快速開始", "專案範本", "CLI 參考", "代理程式操作", "資源與資料庫遷移", "雲端設定",
+    titles: ["概覽", "快速開始", "完整教學", "專案範本", "CLI 參考", "環境變數與 secrets", "代理程式操作", "資源與資料庫遷移", "雲端設定",
       "正式環境協調", "Terraform 狀態", "破壞性變更", "疑難排解", "安全與費用", "發佈檢查清單"],
     description: "cf-stack 使用文件：透過 CLI 建立 TypeScript Cloudflare Workers 專案，使用 Terraform 管理資源並以 GitHub Actions 部署。",
     navigation: "文件導覽", versionLabel: "使用文件", managerLabel: "套件管理工具",

@@ -18,8 +18,9 @@ setup and deployment. `add` modifies local files only.
 
 | Component | Responsibility |
 | --- | --- |
-| `resources.json` | Resource names, types, Worker bindings, Cron |
+| `resources.json` | Resource names, types, Worker bindings, secrets, Cron |
 | Terraform | Application KV, D1 and R2 resources |
+| `.env.age` | Age-encrypted public and server values |
 | `cf` | bootstrap, local development, Worker deployment |
 | GitHub Actions | Main checks, plan/apply, migrations, deployment, health check |
 | cf-stack | Create, add resources, resumable initial setup |
@@ -35,6 +36,8 @@ preview changes without modifying local files or remote resources.
 Setup records completed steps so it can resume after a failure.
 
 - [Quick start](getting-started.md)
+- [End-to-end tutorial](tutorial.md)
+- [Environment and secrets](environment.md)
 - [Agent operating contract](agents.md)
 - [Security and costs](security.md)
 

@@ -2,12 +2,16 @@ node_modules/
 .cf-stack/
 .cloudflare/
 .wrangler/
+# Legacy Wrangler files: ignored so they cannot be committed by accident.
 .dev.vars
 .dev.vars.*
-!.dev.vars.example
+# Plaintext env and generated client overrides stay local.
 .env
 .env.*
 !.env.example
+!.env.recipients
+!.env.age
+!.env.age.meta.json
 terraform/.terraform/
 terraform/*.tfstate*
 *.tfplan

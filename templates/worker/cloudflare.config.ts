@@ -23,7 +23,10 @@ for (const [binding, value] of Object.entries(manifest.resources)) {
   if (resource.type === "d1") env[binding] = bindings.d1({ name: resource.name, id: output?.id ?? localId(manifest.project.id, binding, "d1") });
   if (resource.type === "r2") env[binding] = bindings.r2({ name: output?.name ?? resource.name });
 }
-for (const name of (process.env.CF_STACK_SECRET_NAMES ?? "").split(",").filter(Boolean)) {
+for (const name of new Set([
+  ...(manifest.secrets ?? []),
+  ...(process.env.CF_STACK_SECRET_NAMES ?? "").split(",").filter(Boolean),
+])) {
   if (Object.hasOwn(env, name)) throw new Error(`Secret name conflicts with binding: ${name}`);
   env[name] = bindings.secret();
 }

@@ -17,6 +17,12 @@ Secrets 透過 stdin 上傳到 GitHub environment secrets。
 Setup 的子程序執行器會攔截並隱藏可能含敏感資訊的錯誤輸出。
 Worker 應用程式 secrets 與部署憑證分開。
 
+應用程式值使用[環境變數流程](environment.md)：明文 `.env` 僅留在本機
+（mode 0600），提交的 `.env.age` 是 age 密文，`.env.recipients` 為公開資訊，
+私密身分絕不提交。部署只在 runner 解密，透過 mode-0600 JSON 檔傳遞伺服器值，
+若伺服器值出現在建置輸出則失敗。公開儲存庫預設會被拒絕，因為密文、鍵名、
+recipients 與舊提交會永久可讀。
+
 JSON 是機器協定，不是 secrets 傳輸管道。
 不要把憑證放入參數或 resources.json。
 

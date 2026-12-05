@@ -85,22 +85,19 @@ A foreign existing repo, Worker or state bucket is a conflict.
 
 ## Environment configuration
 
-Secrets:
+Deployment secrets:
 
 - `CLOUDFLARE_API_TOKEN`
 - `R2_ACCESS_KEY_ID`
 - `R2_SECRET_ACCESS_KEY`
-- Optional `WORKER_SECRETS`: JSON object of application secrets.
+- `AGE_KEY` when the project has `.env.age`
 
-For typed access to an application secret, add a user-owned `src/secrets.d.ts`:
-
-```ts
-interface Env {
-  API_KEY: string;
-}
-```
-
-This merges with generated Env fields without editing the generated file.
+Application values use the [environment workflow](environment.md). Declare
+server names with `cf-stack add secret NAME`, fill `.env`, run
+`npm run env:seal`, and commit `.env.age` with `.env.recipients`. `AGE_KEY` is
+the production identity; create it with `cf-stack env ci-key --yes` after
+sealing. Setup warns when `.env.age` exists without `AGE_KEY`, and `--deploy`
+refuses. Do not also set `WORKER_SECRETS`.
 
 Variables:
 

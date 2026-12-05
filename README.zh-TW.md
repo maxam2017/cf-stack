@@ -64,6 +64,8 @@ node bin/cf-stack.js create my-service
 - Terraform 資源配置、專案專屬的私人 R2 state 與 lockfile 後端。
 - 使用固定版本的 `cf` 進行初始設定、開發與部署。
 - GitHub production environment secrets，僅 main 自動部署。
+- 單一 `.env` 保存本機值；公開 `VITE_*` 與僅伺服器 secrets 以 age 加密的
+  `.env.age` 提交，並可用備份金鑰還原。
 - 部署與憑證輪替共用會排隊的 production guard。
 - D1 自動遷移、Terraform 破壞性變更檢查與 revision 健康檢查。
 - 初始設定保留不含 secret 值的所有權與進度資訊，可在失敗後續接。
@@ -116,5 +118,6 @@ Cron、遠端 D1 遷移與多用戶端 R2 後端鎖定競爭仍需實際環境�
 Setup 不會啟用計費或更改方案。
 不要停用鎖定、公開 state 或自動刪除資料來處理失敗。
 
-[快速開始](docs/zh-TW/getting-started.md) · [CLI](docs/zh-TW/cli.md) ·
-[安全](docs/zh-TW/security.md) · [疑難排解](docs/zh-TW/troubleshooting.md)
+[快速開始](docs/zh-TW/getting-started.md) · [完整教學](docs/zh-TW/tutorial.md) ·
+[CLI](docs/zh-TW/cli.md) · [安全](docs/zh-TW/security.md) ·
+[疑難排解](docs/zh-TW/troubleshooting.md)

@@ -43,5 +43,6 @@ jobs:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           CF_STACK_WORKER_SECRETS: ${{ secrets.WORKER_SECRETS }}
+          CF_STACK_AGE_KEY: ${{ secrets.AGE_KEY }}
           CF_STACK_ALLOW_DESTRUCTIVE: ${{ inputs.allow_destructive }}
           CF_STACK_CONFIRM_PROJECT: ${{ inputs.confirm_project }}

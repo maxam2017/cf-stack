@@ -82,7 +82,9 @@ Deployment uses that build output with `cf deploy --prebuilt --no-provision`.
 
 Secrets belong in the Worker environment, never in browser code. `VITE_*`
 variables are public and become part of the client bundle. Do not import
-server modules from the client.
+server modules from the client. Declare server names with
+`cf-stack add secret NAME`; fill and seal values with the
+[environment workflow](environment.md).
 
 The selected template is stored in `project.template` in resources.json.
 Older manifests without this field remain worker projects. Changing the field
