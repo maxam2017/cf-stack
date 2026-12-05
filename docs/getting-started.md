@@ -6,7 +6,8 @@
 - Terraform **>=1.10, <2**; templates pin CI to 1.17.3.
 - Git and GitHub CLI (`gh`), authenticated for repository/workflow creation.
 - Cloudflare account with R2 already enabled and a workers.dev subdomain.
-- Cloudflare Super Administrator or API Token Provisioning role.
+- Cloudflare account with an Account API token holding Account API Tokens: Edit,
+  or a cf OAuth login that can mint Account API tokens.
 - GitHub Pro for private-repository environment secrets. Public works on Free.
 
 ## Create locally
@@ -35,14 +36,23 @@ cf-stack itself, use `node /path/to/cf-stack/bin/cf-stack.js` or `npm link`.
 Inside the generated project:
 
 ```sh
-npx cf auth login --use-keyring
 gh auth login --scopes workflow
+
+# Recommended: an Account API token with Account API Tokens: Edit
+export CF_STACK_BOOTSTRAP_TOKEN=...
 ```
 
-Review the browser's granted scopes; cf needs token-provisioning, R2 bootstrap,
-and the selected application service permissions. `cf auth scopes` shows granted
-scopes. Tokens cannot exceed your own role or the OAuth permissions granted.
-An existing Wrangler login is not reused.
+Account API token creation is not reliably available through cf OAuth. Create
+the bootstrap token in **Manage account → Account API tokens** with Account API
+Tokens: Edit, Account Settings Read and the selected Worker/KV/D1/R2 permissions.
+`CLOUDFLARE_API_TOKEN` works as a fallback. The token is used only for local
+setup, never stored or uploaded. Revoke it when you no longer need credential
+rotations.
+
+Alternatively, `npx cf auth login --use-keyring` works only if
+`cf auth whoami --json` shows `account_api_tokens:create`. Tokens created by
+setup cannot exceed the bootstrap credential's permissions. An existing Wrangler
+login is not reused.
 
 ## Preview and set up
 

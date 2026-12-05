@@ -50,6 +50,7 @@ create/add never deploy unless create explicitly opts into --setup --deploy.
 setup --dry-run is offline; it previews targets without checking authentication.
 --yes approves the documented setup scope, never arbitrary destructive operations.
 Existing main branches use a queued production guard; let setup acquire/release it.
+Set CF_STACK_BOOTSTRAP_TOKEN to an Account API token with Account API Tokens: Edit.
 Secrets are never accepted as flags or returned in JSON.
 Bindings are code names (env.DB). Cloudflare resource names are generated separately.
 

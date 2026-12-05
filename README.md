@@ -24,11 +24,12 @@ node bin/cf-stack.js create my-service
 - Clear code bindings (`env.DB`) with inline conflict validation; separate,
   stable `{project}-{type}-{6-hex}` physical resource names.
 - Terraform provisioning, private per-project R2 state, lockfile backend.
-- `cf` OAuth bootstrap and version-pinned development/deployment.
+- `cf` bootstrap, version-pinned development and deployment.
 - GitHub production environment secrets, main-only automatic deployment.
 - Shared queued production guard so credential rotation and Deploy never overlap.
 - Automatic D1 migrations, destructive Terraform plan guard, revision smoke test.
 - Resumable setup with nonsecret ownership/progress metadata.
+- Bootstrap via an explicit Account API token or a qualifying cf OAuth login.
 - Independent generated repos: no generator dependency at deploy time.
 
 `create` writes local files, then offers remote setup. `add` always edits locally.

@@ -62,6 +62,12 @@ Changing account/repository/identity/visibility is refused.
 Without `--deploy`, setup does not commit or push. It may rotate credentials
 when selected service permissions change.
 
+Set `CF_STACK_BOOTSTRAP_TOKEN` to an Account API token with Account API Tokens:
+Edit plus the permissions being provisioned. It is used only for local cf
+subprocesses. `CLOUDFLARE_API_TOKEN` is a fallback. `cf auth login` works only
+when its OAuth grant includes `account_api_tokens:create`; verify with
+`cf auth whoami --json`. Global API keys are refused.
+
 ## add
 
 ```sh

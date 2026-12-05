@@ -3,6 +3,11 @@
 ## Credential boundaries
 
 - The cf OAuth/refresh token stays in cf's local keychain-backed storage.
+- The bootstrap token is read from `CF_STACK_BOOTSTRAP_TOKEN` (or
+  `CLOUDFLARE_API_TOKEN`) for the setup process, passed only to cf subprocesses,
+  and never persisted, logged or returned.
+- Account API token creation needs Account API Tokens: Edit; cf OAuth may not
+  grant it. Global API keys are refused.
 - Each project has its own API tokens, allowing separate attribution/revocation.
 - The R2 state token is restricted to that project's bucket.
 - Deployment management permissions are often **account-scoped**. Separate

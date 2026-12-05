@@ -163,6 +163,41 @@ test("setup preview is entirely offline and has no journal side effect", async (
   assert.deepEqual(fake.state.calls, []);
   assert.equal((await readdir(root)).includes(".cf-stack"), false);
 });
+test("setup uses CF_STACK_BOOTSTRAP_TOKEN for cf calls and never persists it", async (t) => {
+  const root = await fixture(t);
+  const fake = cloud();
+  const seen = [];
+  const run = (command, args, options = {}) => {
+    if (command.endsWith("/cf") && args[0] !== "--version") seen.push(options.env?.CLOUDFLARE_API_TOKEN);
+    return fake.run(command, args, options);
+  };
+  await setupProject(options(root), { ...fake, run, bootstrapToken: "bootstrap-secret" });
+  assert.ok(seen.length > 0);
+  assert.equal(seen.every((token) => token === "bootstrap-secret"), true);
+  const journal = await readFile(join(root, ".cf-stack/setup.json"), "utf8");
+  assert.doesNotMatch(journal, /bootstrap-secret/);
+  assert.equal(JSON.parse(journal).auth.method, "bootstrap-token");
+});
+test("preflight maps account-token 403 to actionable credential guidance", async (t) => {
+  const root = await fixture(t);
+  const fake = cloud();
+  const deny = async (command, args, options = {}) => {
+    if (command.endsWith("/cf") && args.join(" ") === "accounts tokens permission-groups list") {
+      return { code: 1, stdout: "", stderr: "403 Forbidden [9109] Unauthorized" };
+    }
+    return fake.run(command, args, options);
+  };
+  await assert.rejects(setupProject(options(root), { ...fake, run: deny }), (error) => {
+    assert.equal(error.code, "TOKEN_PROVISIONING_REQUIRED");
+    assert.match(error.message, /CF_STACK_BOOTSTRAP_TOKEN/);
+    return true;
+  });
+  await assert.rejects(setupProject(options(root), { ...fake, run: deny, bootstrapToken: "bootstrap-secret" }), (error) => {
+    assert.equal(error.code, "BOOTSTRAP_TOKEN_INSUFFICIENT");
+    assert.doesNotMatch(JSON.stringify(error), /bootstrap-secret/);
+    return true;
+  });
+});
 test("setup sends secrets through stdin, saves no values, and reruns without duplicates", async (t) => {
   const root = await fixture(t);
   const fake = cloud();

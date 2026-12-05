@@ -11,13 +11,15 @@ into issue reports.
 | `CONFIRMATION_REQUIRED` | Review dry-run; authorize setup with `--yes` if in scope |
 | `DEPENDENCIES_MISSING` / `LOCKFILE_MISSING` | Run npm install in the generated project |
 | `UNSUPPORTED_CF_VERSION` | Restore the pinned cf version/lockfile |
-| `AUTH_ENV_CONFLICT` | Unset ambient API token/key and use cf OAuth login |
-| `MISSING_PERMISSION` | Check account role and cf OAuth scopes, reauthorize |
+| `AUTH_ENV_CONFLICT` | Unset the Global API key; use `CF_STACK_BOOTSTRAP_TOKEN` or cf OAuth |
+| `TOKEN_PROVISIONING_REQUIRED` | cf OAuth cannot create Account API tokens; create one with Account API Tokens: Edit and set `CF_STACK_BOOTSTRAP_TOKEN` |
+| `BOOTSTRAP_TOKEN_INSUFFICIENT` | Grant the bootstrap token Account API Tokens: Edit and every permission being provisioned |
+| `MISSING_PERMISSION` | Bootstrap credential cannot grant that permission; add it to the token or role |
 | `ENVIRONMENT_UNAVAILABLE` | Check GitHub plan and authenticated account |
 | `RESOURCE_EXISTS` | Inspect ownership; choose another project name, do not force adoption |
 | `SETUP_TARGET_CHANGED` | Restore the original identity/targets or create a separate project |
 | `SECRET_CONFLICT` | Review manually provisioned credentials; no silent overwrite |
-| `R2_UNAVAILABLE` | Enable R2 manually/check OAuth, then resume setup |
+| `R2_UNAVAILABLE` | Enable R2 manually, verify bootstrap token R2 permissions, then resume setup |
 | `WORKERS_SUBDOMAIN_REQUIRED` | Initialize workers.dev in Dashboard; retry |
 | `R2_LOCK_PROBE_FAILED` | Check scope/propagation/conditional writes; never disable locks |
 | `STATE_BUCKET_MISSING` | Recover state instead of creating an empty replacement |

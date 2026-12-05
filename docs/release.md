@@ -24,7 +24,8 @@ dotfiles, scripts, schema and CLI executable must be included.
 Use a disposable, explicitly approved account/repo/resource scope.
 Do not reuse production secrets to make tests convenient.
 
-- OAuth can create required account-owned tokens with selected service scopes.
+- A bootstrap credential with Account API Tokens: Edit can create the required
+  account-owned tokens with selected service permissions.
 - Derived bucket-scoped R2 credentials can read/write state and lock objects.
 - A second real Terraform client cannot acquire an already-held backend lock.
 - Production environment secrets/variables and main branch restriction work.

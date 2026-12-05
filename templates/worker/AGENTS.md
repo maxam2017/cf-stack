@@ -40,6 +40,10 @@ Never print credentials, read secret values for diagnostics, commit `.cf-stack`,
 upload Terraform state/plan artifacts, disable state locking, or silently switch
 from environment secrets to repository secrets.
 
+Setup reads `CF_STACK_BOOTSTRAP_TOKEN` (Account API Tokens: Edit) from the local
+environment only. Never add it to the repo, workflow, arguments or JSON output;
+revoke it when credential rotation no longer needs it.
+
 Application secrets can be stored as a JSON object in the production environment
 secret `WORKER_SECRETS`. Send it using stdin, not command-line arguments.
 

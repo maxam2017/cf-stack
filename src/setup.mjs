@@ -22,7 +22,7 @@ export function deploymentPermissions(manifest) {
 export function resolvePermissions(groups, names) {
   return names.map((name) => {
     const permission = groups.find((group) => group.name === name && group.is_selectable !== false);
-    if (!permission?.id) throw new StackError("MISSING_PERMISSION", `OAuth authorization cannot grant ${name}. Reauthorize cf with token-provisioning and selected service scopes.`, { exitCode: 4, guide: "setup" });
+    if (!permission?.id) throw new StackError("MISSING_PERMISSION", `${name} is not available to this credential. Use a bootstrap token that can grant it, then retry.`, { exitCode: 4, guide: "setup" });
     return { id: permission.id };
   });
 }
@@ -57,6 +57,7 @@ export async function setupPlan({ directory = process.cwd(), account, repo, depl
       "R2 must already be enabled; free allowance is not a spending cap.",
       "State bucket and credentials are retained on failure; setup is resumable.",
       "Credentials are not stored in the local setup journal.",
+      "Account API token creation needs Account API Tokens: Edit. If OAuth login does not grant it, set CF_STACK_BOOTSTRAP_TOKEN.",
       "The production guard uses Actions minutes. Running guards expire; interrupted queued guards may need recovery/cancellation.",
     ],
   };
@@ -72,6 +73,10 @@ export async function setupProject(options, dependencies = {}) {
   const probe = dependencies.verifyR2 ?? verifyR2;
   const request = dependencies.fetch ?? fetch;
   const progress = dependencies.progress ?? (() => {});
+  // OAuth cannot reliably mint Account API tokens; an explicit bootstrap token
+  // is used only for cf subprocesses and is never persisted or reported.
+  const bootstrapToken = dependencies.bootstrapToken ??
+    (dependencies.run ? undefined : (process.env.CF_STACK_BOOTSTRAP_TOKEN || process.env.CLOUDFLARE_API_TOKEN));
   const root = plan.directory;
   return withLock(root, "project", async () => {
     const manifest = await loadProject(root);
@@ -80,6 +85,7 @@ export async function setupProject(options, dependencies = {}) {
       schemaVersion: 1, projectId: plan.projectId, account: plan.account, repo: plan.repo,
       bucket: plan.bucket, visibility: plan.visibility, steps: {}, tokens: {},
     };
+    journal.auth = { method: bootstrapToken ? "bootstrap-token" : "oauth" };
     const save = () => atomicJson(file, journal);
     const step = async (name, operation) => {
       progress(name);
@@ -88,16 +94,29 @@ export async function setupProject(options, dependencies = {}) {
       await save();
     };
     const cfPath = join(root, "node_modules/.bin/cf");
-    const cfEnv = { CLOUDFLARE_ACCOUNT_ID: plan.account, CI: "true", CF_SEND_TELEMETRY: "false" };
-    // cf owns and refreshes its OAuth login; never read its credential file.
-    const cf = async (args) => parseResponse((await exec(cfPath, args, { cwd: root, env: cfEnv })).stdout);
+    const cfEnv = {
+      CLOUDFLARE_ACCOUNT_ID: plan.account, CI: "true", CF_SEND_TELEMETRY: "false",
+      ...(bootstrapToken ? { CLOUDFLARE_API_TOKEN: bootstrapToken } : {}),
+    };
+    const credentialError = () => bootstrapToken
+      ? new StackError("BOOTSTRAP_TOKEN_INSUFFICIENT", "CF_STACK_BOOTSTRAP_TOKEN was denied. Grant Account API Tokens: Edit plus every permission this project provisions, then retry.", { exitCode: 4, guide: "setup" })
+      : new StackError("TOKEN_PROVISIONING_REQUIRED", "cf OAuth login cannot manage Account API tokens. Create an Account API token with Account API Tokens: Edit plus the permissions being provisioned, then set CF_STACK_BOOTSTRAP_TOKEN.", { exitCode: 4, guide: "setup" });
+    // cf owns its OAuth session; only this process receives the bootstrap token.
+    const cf = async (args) => {
+      const result = await exec(cfPath, args, { cwd: root, env: cfEnv, allowFailure: true });
+      if (result.code !== 0) {
+        if (/\b403\b|9109|Unauthorized|Forbidden/i.test(result.stderr)) throw credentialError();
+        throw new StackError("CLOUDFLARE_ACCESS_FAILED", "A cf command failed. Check network/API status and the recovery guide before retrying.", { exitCode: 5, retryable: true, details: { tool: "cf", exitCode: result.code }, guide: "setup" });
+      }
+      return parseResponse(result.stdout);
+    };
     const gh = async (args, input) => exec("gh", args, { cwd: root, input });
     const ghJson = async (args, input) => parseResponse((await gh(args, input)).stdout);
     const cloudGet = async (url, headers) => {
       for (let attempt = 0; ; attempt++) {
         const response = await request(url, { headers, signal: AbortSignal.timeout(15_000) });
         if (![401, 403, 429].includes(response.status) && response.status < 500) return response;
-        if (attempt >= 4) throw new StackError("CLOUDFLARE_ACCESS_FAILED", "Cloudflare access failed after bounded propagation/retry checks. Review token/OAuth permissions before retrying.", { exitCode: 4, retryable: true, guide: "setup" });
+        if (attempt >= 4) throw new StackError("CLOUDFLARE_ACCESS_FAILED", "Cloudflare access failed after bounded propagation/retry checks. Review credential permissions before retrying.", { exitCode: 4, retryable: true, guide: "setup" });
         await response.body?.cancel();
         await (dependencies.delay ?? delay)(500 * 2 ** attempt);
       }
@@ -127,8 +146,8 @@ export async function setupProject(options, dependencies = {}) {
     const fingerprint = createHash("sha256").update(JSON.stringify(plan.permissions)).digest("hex");
 
     await step("preflight", async () => {
-      if (!dependencies.run && (process.env.CLOUDFLARE_API_TOKEN || process.env.CLOUDFLARE_API_KEY)) {
-        throw new StackError("AUTH_ENV_CONFLICT", "Unset CLOUDFLARE_API_TOKEN / CLOUDFLARE_API_KEY for bootstrap so cf uses its OAuth login.", { exitCode: 4, guide: "setup" });
+      if (!dependencies.run && process.env.CLOUDFLARE_API_KEY) {
+        throw new StackError("AUTH_ENV_CONFLICT", "Global API keys are not supported. Unset CLOUDFLARE_API_KEY and use CF_STACK_BOOTSTRAP_TOKEN or cf OAuth login.", { exitCode: 4, guide: "setup" });
       }
       if (!dependencies.run) await access(cfPath).catch(() => {
         throw new StackError("DEPENDENCIES_MISSING", "Run npm install in the generated project before setup.", { exitCode: 4, guide: "getting-started" });
@@ -221,7 +240,7 @@ export async function setupProject(options, dependencies = {}) {
           const bucket = parseResponse(found.stdout);
           if (bucket.storage_class && bucket.storage_class !== "Standard") throw new StackError("BUCKET_CONFIGURATION_CHANGED", "State bucket is not Standard storage.", { exitCode: 6 });
         } else {
-          if (!/\b404\b|10006|NoSuchBucket/.test(found.stderr)) throw new StackError("R2_UNAVAILABLE", "Cannot inspect the state bucket. Enable R2 manually if needed, check OAuth scopes, and retry.", { exitCode: 4, retryable: true, guide: "state" });
+          if (!/\b404\b|10006|NoSuchBucket/.test(found.stderr)) throw new StackError("R2_UNAVAILABLE", "Cannot inspect the state bucket. Enable R2 manually, check bootstrap token R2 permissions, and retry.", { exitCode: 4, retryable: true, guide: "state" });
           if (journal.steps.stateBucket) throw new StackError("STATE_BUCKET_MISSING", "Previously initialized state bucket is missing. Restore state; do not silently recreate it.", { exitCode: 6, guide: "state" });
           journal.bucketIntent = { name: plan.bucket, createdAt: new Date().toISOString() };
           await save(); // A lost create response can be recovered on the next run.

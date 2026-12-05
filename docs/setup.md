@@ -7,7 +7,7 @@
    Existing main branches then acquire a production coordination guard.
 3. Configures production to allow only main, preserving existing protection rules.
 4. Creates a private Standard state bucket with a stable project-unique name.
-5. Creates per-project state/deployment tokens using the cf OAuth session.
+5. Creates per-project state/deployment tokens using the bootstrap credential.
 6. Verifies R2 read/write and conditional-create behavior.
 7. Writes environment secrets through gh stdin and nonsecret environment variables.
 8. Only with `--deploy`: initializes an initial commit if needed, pushes main,
@@ -18,16 +18,30 @@ concerns, outside the application's self-referential Terraform state.
 
 ## Authorization
 
-`cf auth login --use-keyring` performs browser/device approval and lets cf
-refresh its own OAuth session. We never read or upload its refresh token.
-Use a Super Administrator or API Token Provisioning role.
+Account API token creation needs **Account API Tokens: Edit**. Current cf OAuth
+logins may not grant `account_api_tokens:create`, so use an explicit bootstrap
+token:
 
-Token creation requires `account_api_tokens:create` plus OAuth scopes capable
-of granting the permissions requested by the child tokens. Resolve permission
-IDs from the API; never guess IDs from display names.
+1. In **Manage account → Account API tokens**, create an Account API token with:
+   - Account API Tokens: Edit
+   - Account Settings: Read
+   - Workers Scripts: Edit
+   - Workers KV Storage: Edit (projects with KV)
+   - D1: Edit (projects with D1)
+   - Workers R2 Storage: Edit (state bucket and projects with R2)
+   - Workers R2 Storage Bucket Item: Edit (all buckets; the state credential)
+2. Export it for setup only: `export CF_STACK_BOOTSTRAP_TOKEN=...`.
+   `CLOUDFLARE_API_TOKEN` is accepted as a fallback. Never pass secrets as flags.
+3. Add an expiry or IP restriction where practical. Setup passes the value only
+   to cf subprocesses and never writes or returns it.
 
-Setup refuses an ambient `CLOUDFLARE_API_TOKEN` / Global API key, which could
-silently override the intended OAuth login. Unset those variables for bootstrap.
+A Global API key is refused. `cf auth login --use-keyring` remains supported when
+your OAuth grant includes `account_api_tokens:create`; verify with
+`cf auth whoami --json`. The bootstrap credential cannot grant permissions it
+does not hold, so a missing child permission fails with `MISSING_PERMISSION`.
+
+Revoke the bootstrap token after setup if you do not need it for later
+`cf-stack add` + setup credential rotations.
 
 ## GitHub
 

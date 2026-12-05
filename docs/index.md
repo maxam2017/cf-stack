@@ -18,7 +18,7 @@ resources and perform the first deployment.
 | --- | --- |
 | `resources.json` | Resource names, types, Worker bindings, Cron |
 | Terraform | Application KV, D1 and R2 resources |
-| `cf` | OAuth bootstrap, local development, Worker deployment |
+| `cf` | bootstrap, local development, Worker deployment |
 | GitHub Actions | Main checks, plan/apply, migrations, deployment, health check |
 | cf-stack | Create, add resources, resumable initial setup |
 

@@ -21,8 +21,9 @@ Let the CLI acquire/release its lease; do not cancel or rerun an active guard,
 change its protocol, or bypass it with direct production writes.
 Initial empty-repository setup must finish before the first push.
 
-Authentication uses browser/device approval via `cf auth login` and
-`gh auth login`. An agent must not bypass this by scraping a credential file.
+Authentication uses browser/device approval via `gh auth login` and either an
+explicit `CF_STACK_BOOTSTRAP_TOKEN` or `cf auth login`. An agent must not bypass
+this by scraping a credential file, and must never print or persist the token.
 
 ## JSON contract
 
