@@ -53,9 +53,24 @@ Do not reuse production secrets to make tests convenient.
 ## Publish npm
 
 Confirm ownership/availability of `cf-stack`; a registry 404 does not reserve a
-name. Configure package metadata/maintainer access and use npm 2FA or trusted
-publishing. Publish manually only after approval; no command in local tests
-publishes a package.
+name. Publishing runs from the **Publish** workflow, never from a pull request
+or local test. Trigger it manually or push a matching `v<version>` tag. The
+workflow verifies that a tag matches `package.json`, tests the packed tarball,
+and skips versions the registry already has.
+
+For the first publish, add a granular npm token with publish access and 2FA
+bypass as the `NPM_TOKEN` repository secret:
+
+```sh
+gh secret set NPM_TOKEN --repo <owner/cf-stack>
+```
+
+Enter the token at the prompt; never paste it into a command argument or a
+conversation. After the package exists, switch to npm trusted publishing for
+this repository and workflow (`publish.yml`) and remove `NPM_TOKEN`. Trusted
+publishing needs `id-token: write`, which the workflow already sets, and
+automatically adds provenance. A newly configured trusted publisher must
+complete its first publish within two days.
 
 The package has no postinstall hook. Generated projects do not depend on it.
 
