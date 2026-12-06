@@ -2,6 +2,8 @@
 
 ## 0.4.1
 
+Breaking: None.
+
 - Refactors CLI routing around one command registry and named command handlers
   without changing the structured output contract.
 - Rejects flags on environment subcommands that do not support them.
