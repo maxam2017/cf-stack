@@ -9,7 +9,7 @@ import { loadProject, removeSecret } from "./project.mjs";
 import { readJson } from "./files.mjs";
 import { run } from "./process.mjs";
 import { StackError, requireValue } from "./errors.mjs";
-import type { PackageJson, SetupJournal } from "./contracts.mjs";
+import { REPO_PATTERN, type PackageJson, type SetupJournal } from "./contracts.mjs";
 
 export interface EnvOptions {
   directory?: string;
@@ -97,13 +97,9 @@ export function envFailure(error: unknown) {
   return new StackError(error.code, error.message, { exitCode, guide: "environment" });
 }
 
-async function exists(path: string) {
-  return fileExists(path);
-}
-
 async function ensureEnvModule(directory: string) {
   const path = join(directory, "scripts/env.mjs");
-  if (await exists(path)) return false;
+  if (await fileExists(path)) return false;
   const content = await readFile(ENV_MODULE);
   await writeManagedFile(path, content, { overwrite: false, mode: 0o644 });
   return true;
@@ -111,7 +107,7 @@ async function ensureEnvModule(directory: string) {
 
 async function ensureExample(directory: string) {
   const path = join(directory, ".env.example");
-  if (await exists(path)) return false;
+  if (await fileExists(path)) return false;
   await writeManagedFile(path, EXAMPLE, { overwrite: false });
   return true;
 }
@@ -216,8 +212,8 @@ async function initEnvUnsafe({
     if (await ensureScripts(root)) filesChanged.push("package.json");
     if (await ensureGitignore(root)) filesChanged.push(".gitignore");
   } else {
-    if (!(await exists(join(root, "scripts/env.mjs")))) filesChanged.push("scripts/env.mjs");
-    if (!(await exists(join(root, ".env.example")))) filesChanged.push(".env.example");
+    if (!(await fileExists(join(root, "scripts/env.mjs")))) filesChanged.push("scripts/env.mjs");
+    if (!(await fileExists(join(root, ".env.example")))) filesChanged.push(".env.example");
   }
   const updated = await updateRecipients(root, [recipient, ...extra], dryRun);
   if (updated.changed) filesChanged.push(".env.recipients");
@@ -242,7 +238,7 @@ export async function keygen({ directory = process.cwd(), dryRun = false } = {})
       return {
         directory: resolve(directory),
         identityPath: path,
-        exists: await exists(path),
+        exists: await fileExists(path),
         dryRun: true,
         remoteChanges: false,
       };
@@ -429,10 +425,7 @@ export async function ciKey({
       { exitCode: 4, guide: "setup" },
     );
   }
-  requireValue(
-    /^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(target),
-    "--repo must be owner/name",
-  );
+  requireValue(REPO_PATTERN.test(target), "--repo must be owner/name");
   if (dryRun)
     return {
       directory: root,

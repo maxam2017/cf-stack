@@ -5,6 +5,9 @@
 import type { Manifest } from "./manifest.mjs";
 import type { RunResult } from "./process.mjs";
 
+/** GitHub owner/name target accepted by setup and `env ci-key`. */
+export const REPO_PATTERN = /^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
+
 export interface PackageJson {
   [key: string]: unknown;
   scripts?: Record<string, string>;

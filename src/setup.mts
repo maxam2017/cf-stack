@@ -13,7 +13,7 @@ import { verifyR2 } from "./r2.mjs";
 import { StackError, requireValue } from "./errors.mjs";
 import { withProductionLease } from "./production-lease.mjs";
 import type { Manifest } from "./manifest.mjs";
-import type { PermissionGroup, SetupJournal } from "./contracts.mjs";
+import { REPO_PATTERN, type PermissionGroup, type SetupJournal } from "./contracts.mjs";
 import type { RunOptions } from "./process.mjs";
 
 export interface SetupOptions {
@@ -109,10 +109,7 @@ export async function setupPlan({
     account && /^[a-f0-9]{32}$/.test(account),
     "setup requires a Cloudflare --account ID (32 lowercase hex characters)",
   );
-  requireValue(
-    repo && /^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(repo),
-    "setup requires --repo owner/name",
-  );
+  requireValue(repo && REPO_PATTERN.test(repo), "setup requires --repo owner/name");
   const bucket = `${manifest.project.name}-tfstate-${manifest.project.id.slice(0, 8)}`;
   const envSealed = await access(join(root, ".env.age")).then(
     () => true,

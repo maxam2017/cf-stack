@@ -44,11 +44,23 @@ test("unknown options and inappropriate flags fail rather than being ignored", a
     ["add", "kv", "--deploy"],
     ["create", "demo", "--deploy"],
     ["setup", "--template", "web-app"],
+    ["env", "show", "--force"],
+    ["env", "init", "--stdin"],
+    ["env", "keygen", "--recipient", "age1probe"],
+    ["env", "set", "NAME", "--recipient", "age1probe"],
   ]) {
     const result = await cli([...args, "--non-interactive", "--json"]);
     assert.equal(result.code, 2);
-    assert.equal(JSON.parse(result.stdout).ok, false);
+    const error = JSON.parse(result.stdout).error;
+    assert.ok(["INVALID_INPUT", "INVALID_ARGUMENTS"].includes(error.code));
+    if (args[0] === "env") {
+      assert.equal(error.code, "INVALID_INPUT");
+      assert.match(error.message, /not supported/);
+    }
   }
+  const valid = await cli(["env", "unseal", "--force", "--non-interactive", "--json"]);
+  assert.notEqual(valid.code, 0);
+  assert.doesNotMatch(JSON.parse(valid.stdout).error.message, /not supported/);
 });
 test("CLI create dry-run and setup dry-run cannot create remote or local resources", async (t) => {
   const dir = await mkdtemp(join(process.env.TMPDIR ?? tmpdir(), "cf-stack-cli-"));
