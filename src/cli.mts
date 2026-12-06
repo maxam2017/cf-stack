@@ -70,16 +70,80 @@ export const options = {
   deploy: { type: "boolean" },
 } as const satisfies ParseArgsOptionsConfig;
 
-const commands = {
-  create:
-    "Create a Worker (Hono) or React Router web app project. Interactive mode offers setup afterwards.",
-  setup:
-    "Provision Cloudflare/GitHub setup. Requires --yes; --deploy additionally permits initial commit/push.",
-  add: "Add kv, d1, r2, cron, or secret to local files only.",
-  env: "Manage .env, age encryption, environment checks and the CI key. Never prints values.",
-  status: "Read local setup progress without accessing cloud accounts.",
-  doctor: "Check local prerequisites without reading credentials or accessing cloud accounts.",
-};
+interface CommandSpec {
+  description: string;
+  /** Flags this command accepts in addition to the common set. */
+  flags?: readonly string[];
+  /** Subcommands that own extra flags and their positional arity. */
+  subcommands?: Record<string, { arity: number; flags: readonly string[] }>;
+}
+
+/**
+ * Single source for the command surface: help descriptions, accepted flags and
+ * positional arity. Add a command or flag here, not in several parallel tables.
+ */
+export const COMMANDS = {
+  create: {
+    description:
+      "Create a Worker (Hono) or React Router web app project. Interactive mode offers setup afterwards.",
+    flags: [
+      "visibility",
+      "template",
+      "resource",
+      "schedule",
+      "install",
+      "setup",
+      "deploy",
+      "account",
+      "repo",
+    ],
+  },
+  setup: {
+    description:
+      "Provision Cloudflare/GitHub setup. Requires --yes; --deploy additionally permits initial commit/push.",
+    flags: ["account", "repo", "deploy"],
+  },
+  add: {
+    description: "Add kv, d1, r2, cron, or secret to local files only.",
+    flags: ["binding", "name", "schedule"],
+  },
+  env: {
+    description:
+      "Manage .env, age encryption, environment checks and the CI key. Never prints values.",
+    subcommands: {
+      init: { arity: 2, flags: ["recipient", "allow-public"] },
+      keygen: { arity: 2, flags: [] },
+      seal: { arity: 2, flags: ["allow-public"] },
+      unseal: { arity: 2, flags: ["force"] },
+      check: { arity: 2, flags: ["built"] },
+      show: { arity: 2, flags: [] },
+      set: { arity: 3, flags: ["stdin"] },
+      unset: { arity: 3, flags: [] },
+      "ci-key": { arity: 2, flags: ["repo", "allow-public"] },
+    },
+  },
+  status: {
+    description: "Read local setup progress without accessing cloud accounts.",
+    flags: [],
+  },
+  doctor: {
+    description:
+      "Check local prerequisites without reading credentials or accessing cloud accounts.",
+    flags: [],
+  },
+} satisfies Record<string, CommandSpec>;
+
+type CommandName = keyof typeof COMMANDS;
+
+/** Flags a command accepts, beyond the common set. */
+function commandFlags(spec: CommandSpec): readonly string[] {
+  return spec.flags ?? Object.values(spec.subcommands ?? {}).flatMap((sub) => sub.flags);
+}
+
+const COMMON_FLAGS = ["help", "version", "json", "non-interactive", "dry-run", "yes", "directory"];
+const commands = Object.fromEntries(
+  Object.entries(COMMANDS).map(([name, spec]) => [name, spec.description]),
+);
 const help = `cf-stack — Terraform + Cloudflare Workers + GitHub Actions
 
 cf-stack create [name] [--directory path] [--visibility private|public]
@@ -154,31 +218,13 @@ export async function main(args: string[], io: CLIIO = {}) {
     return;
   }
   requireValue(
-    Object.hasOwn(commands, command),
+    Object.hasOwn(COMMANDS, command),
     `Unknown command: ${command}. Run cf-stack --help.`,
   );
-  const allowed: Record<string, string[]> = {
-    create: [
-      "visibility",
-      "template",
-      "resource",
-      "schedule",
-      "install",
-      "setup",
-      "deploy",
-      "account",
-      "repo",
-    ],
-    setup: ["account", "repo", "deploy"],
-    add: ["binding", "name", "schedule"],
-    env: ["recipient", "stdin", "force", "allow-public", "built", "repo"],
-    status: [],
-    doctor: [],
-  };
-  const common = ["help", "version", "json", "non-interactive", "dry-run", "yes", "directory"];
+  const spec = COMMANDS[command as CommandName];
   for (const key of Object.keys(values))
     requireValue(
-      common.includes(key) || allowed[command].includes(key),
+      COMMON_FLAGS.includes(key) || commandFlags(spec).includes(key),
       `--${key} is not supported by ${command}`,
     );
   const interactive = Boolean(
@@ -258,24 +304,15 @@ export async function main(args: string[], io: CLIIO = {}) {
   }
   if (command === "env") {
     const sub = positionals[1];
-    const arity: Record<string, number> = {
-      init: 2,
-      keygen: 2,
-      seal: 2,
-      unseal: 2,
-      check: 2,
-      show: 2,
-      set: 3,
-      unset: 3,
-      "ci-key": 2,
-    };
+    const subcommands = COMMANDS.env.subcommands;
     requireValue(
-      Object.hasOwn(arity, sub ?? ""),
+      Object.hasOwn(subcommands, sub ?? ""),
       "Usage: cf-stack env init|keygen|seal|unseal|check|show|set|unset|ci-key",
     );
+    const arity = subcommands[sub as keyof typeof subcommands].arity;
     requireValue(
-      positionals.length === arity[sub],
-      `cf-stack env ${sub} accepts ${arity[sub] - 2} positional argument(s)`,
+      positionals.length === arity,
+      `cf-stack env ${sub} accepts ${arity - 2} positional argument(s)`,
     );
     const commandsModule = await import("./env-commands.mjs");
     let data;

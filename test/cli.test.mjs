@@ -4,7 +4,7 @@ import { mkdtemp, rm, readdir, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { run } from "../dist/process.mjs";
-import { main } from "../dist/cli.mjs";
+import { COMMANDS, main, options } from "../dist/cli.mjs";
 
 const bin = resolve("bin/cf-stack.js");
 const cli = (args, cwd) => run(process.execPath, [bin, ...args], { cwd, allowFailure: true });
@@ -13,6 +13,24 @@ test("machine-readable help is valid JSON and has no ANSI/prompt output", async 
   assert.equal(result.code, 0);
   assert.equal(JSON.parse(result.stdout).data.commands.add.includes("local"), true);
   assert.equal(result.stderr, "");
+});
+test("help descriptions, flags and arity resolve from the one command registry", async () => {
+  const help = JSON.parse((await cli(["--help", "--json"])).stdout).data;
+  assert.deepEqual(
+    help.commands,
+    Object.fromEntries(Object.entries(COMMANDS).map(([name, spec]) => [name, spec.description])),
+  );
+  const human = (await cli(["--help"])).stdout;
+  for (const [name, spec] of Object.entries(COMMANDS)) {
+    assert.match(human, new RegExp(`cf-stack ${name}\\b`), `human help omits ${name}`);
+    const declared = [...(spec.flags ?? [])];
+    for (const [sub, detail] of Object.entries(spec.subcommands ?? {})) {
+      assert.match(human, new RegExp(`cf-stack env\\s+${sub}\\b`), `human help omits env ${sub}`);
+      declared.push(...detail.flags);
+    }
+    for (const flag of declared)
+      assert.ok(Object.hasOwn(options, flag), `${name} declares unknown flag --${flag}`);
+  }
 });
 test("noninteractive missing input fails promptly with structured error", async () => {
   const result = await cli(["create", "--non-interactive", "--json"]);
