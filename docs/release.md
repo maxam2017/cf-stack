@@ -1,5 +1,17 @@
 # Release checklist
 
+## 0.5.0
+
+Breaking: None.
+
+- Adds Durable Objects as Worker class bindings in `resources.json`; generated
+  `cf` config declares SQLite-backed exports, while Terraform continues to own
+  only KV, D1 and R2.
+- Adds `cf-stack add do`, `--class-name` and `do:BINDING:ClassName` support.
+- Adds step-by-step Cache API tutorials in English and Traditional Chinese.
+- Groups documentation navigation into start, tutorials, reference and
+  operations sections.
+
 ## 0.4.1
 
 Breaking: None.

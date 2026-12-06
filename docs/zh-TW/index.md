@@ -8,7 +8,8 @@ cf-stack 是用來建立 TypeScript Cloudflare Workers 專案的 CLI。
 npx cf-stack create
 ```
 
-互動模式會詢問儲存庫的公開或私人設定，以及是否使用 KV、D1、R2 與 Cron。
+互動模式會詢問儲存庫的公開或私人設定，以及是否使用 KV、D1、R2、
+Durable Object 綁定與 Cron。
 可選擇 worker（Hono）或 web-app（React Router 伺服器端渲染）
 [範本](templates.md)。
 `create` 先產生本機檔案，再詢問是否設定雲端資源及部署。
@@ -18,7 +19,7 @@ npx cf-stack create
 
 | 元件             | 用途                                                  |
 | ---------------- | ----------------------------------------------------- |
-| `resources.json` | 資源名稱、類型、Worker 綁定、secrets 與 Cron 設定     |
+| `resources.json` | 資源名稱、Worker 綁定、secrets 與 Cron 設定           |
 | Terraform        | 管理應用程式的 KV、D1 與 R2 資源                      |
 | `.env.age`       | age 加密的公開值與伺服器值                            |
 | `cf`             | 初始設定、本機開發與 Worker 部署                      |
@@ -36,6 +37,7 @@ Setup 會記錄完成的步驟，失敗後可繼續執行。
 
 - [快速開始](getting-started.md)
 - [完整教學](tutorial.md)
+- [Cache API 教學](cache-api.md)
 - [環境變數與 secrets](environment.md)
 - [代理程式操作規範](agents.md)
 - [安全與費用](security.md)

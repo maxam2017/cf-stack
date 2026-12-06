@@ -23,11 +23,13 @@ Dry-run 描述預定操作，不代表已驗證雲端權限。
 ```sh
 cf-stack create my-service --visibility private \
   --resource kv:CACHE --resource d1:DB --resource r2:FILES \
+  --resource do:COUNTERS:Counter \
   --schedule "*/5 * * * *"
 ```
 
 專案名稱為 3–32 字元的小寫 slug。儲存庫預設為 private。
-可重複使用 `--resource type:BINDING` 與 `--schedule`。
+可重複使用 `--resource type:BINDING` 與 `--schedule`；
+Durable Object 可指定類別名稱，例如 `--resource do:BINDING:ClassName`。
 綁定名稱為大寫識別字，`CF_STACK_*` 為保留名稱。
 web-app 另保留 `ASSETS` 給靜態資源。
 它們是程式碼識別字（例如 `env.DB`），所有資源類型共用同一個命名空間。
@@ -40,6 +42,8 @@ web-app 另保留 `ASSETS` 給靜態資源。
 並儲存下來，不會因重試而重新產生。
 後綴以專案隨機 UUID 與綁定名稱衍生，確保 add 預覽與實際結果一致。
 既有資源及狀態儲存桶名稱不變。
+Durable Object 沒有 Terraform 實體名稱；`className` 指向匯出的 Worker
+類別，其 SQLite namespace 隨 Worker 部署生命週期管理。
 
 `--install` 安裝專案依賴。非互動建立預設不安裝套件。
 互動模式則會在產生檔案後詢問是否安裝及設定雲端資源。
@@ -79,6 +83,7 @@ cf-stack setup --yes --deploy
 cf-stack add d1 --binding DB
 cf-stack add kv --binding CACHE --name my-explicit-cache-name
 cf-stack add r2 --binding FILES
+cf-stack add do --binding COUNTERS --class-name Counter
 cf-stack add cron --schedule "0 * * * *"
 cf-stack add secret API_KEY
 ```
@@ -86,6 +91,8 @@ cf-stack add secret API_KEY
 只修改本機檔案。相同的綁定、類型與名稱不會重複修改；衝突時失敗。
 D1 會建立空的 migrations 目錄，不會自動產生資料表結構。
 產生的型別會同步更新，自訂 `.tf` 檔案不受影響。
+`do` 必須由 Worker entrypoint 匯出指定類別；`add` 不會修改應用程式碼。
+產生的 `cf` 設定會綁定 SQLite 類別 export，不會新增 Terraform 資源。
 
 `add secret NAME` 會在 `resources.json` 宣告僅限伺服器的值。名稱須為大寫，
 不能以 `CF_STACK_` 或 `VITE_` 開頭、不能與綁定衝突，web 範本保留 `ASSETS`。

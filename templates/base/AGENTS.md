@@ -9,11 +9,16 @@ Do not change project.template to convert source.
 
 ## Source of truth
 
-- `resources.json`: managed KV, D1, R2 resources and Cron expressions.
-- Terraform provisions resources. Never run `cf d1 create`, `cf kv namespaces create`,
+- `resources.json`: managed KV, D1, R2 and Durable Object bindings, plus Cron expressions.
+- Terraform provisions KV, D1 and R2 resources. Durable Object namespaces and SQLite
+  class exports follow Worker deployment lifecycle through `cf` configuration.
+  Never run `cf d1 create`, `cf kv namespaces create`,
   `cf r2 buckets create`, or auto-provision deployment bindings.
 - `cloudflare.config.ts` binds Terraform outputs. Production must use `--no-provision`.
 - Custom `.tf` files are allowed; `cf-stack add` never rewrites them.
+- `cf-stack add do --binding COUNTERS --class-name Counter` records a binding and
+  exported class contract. Export the class from the Worker entrypoint; `add`
+  does not edit application source.
 
 ## Working safely
 

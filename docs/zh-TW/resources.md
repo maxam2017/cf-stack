@@ -2,11 +2,12 @@
 
 ## 程式碼綁定與實體資源名稱
 
-| 資源 | 預設程式碼綁定 | 實體資源名稱範例       |
-| ---- | -------------- | ---------------------- |
-| KV   | `env.CACHE`    | `my-service-kv-a3f82c` |
-| D1   | `env.DB`       | `my-service-d1-91be07` |
-| R2   | `env.FILES`    | `my-service-r2-c640ad` |
+| 資源           | 預設程式碼綁定 | 實體資源名稱範例       |
+| -------------- | -------------- | ---------------------- |
+| KV             | `env.CACHE`    | `my-service-kv-a3f82c` |
+| D1             | `env.DB`       | `my-service-d1-91be07` |
+| R2             | `env.FILES`    | `my-service-r2-c640ad` |
+| Durable Object | `env.COUNTERS` | Worker 類別 `Counters` |
 
 互動流程詢問的是**程式碼使用的綁定名稱**，不是實體名稱。
 所有資源共用 Worker 的 `env` 命名空間，KV 與 D1 不能同時使用 `TEST`。
@@ -17,6 +18,13 @@
 因此既有專案的 add 預覽與實際執行會得到相同名稱。
 名稱儲存在 `resources.json`，重試或部署不會重新產生。
 舊版或自訂名稱保持不變。
+
+Durable Object 不同：`add do --binding COUNTERS` 記錄的是綁定與 Worker
+類別名稱，不是 Terraform 資源。若預設 PascalCase 名稱不符，可用
+`--class-name Counters` 指定。請從 Worker entrypoint 匯出該類別。
+`cloudflare.config.ts` 會宣告 SQLite 儲存的 export 與綁定；
+Cloudflare 隨 Worker 部署管理 namespace。`cf-stack add` 不會修改應用程式碼，
+也不會替你建立類別。
 
 可用 `add ... --name custom-name` 指定實體名稱。
 六字元後綴不保證全域唯一；名稱衝突時操作會失敗，不會接管既有資源。
@@ -39,7 +47,8 @@ web-app 保留 `ASSETS` 綁定。
   },
   "resources": {
     "DB": { "type": "d1", "name": "my-service-d1-91be07" },
-    "CACHE": { "type": "kv", "name": "my-service-kv-a3f82c" }
+    "CACHE": { "type": "kv", "name": "my-service-kv-a3f82c" },
+    "COUNTERS": { "type": "do", "className": "Counters" }
   },
   "crons": ["*/5 * * * *"],
   "secrets": ["API_KEY"]
@@ -65,7 +74,8 @@ web-app 保留 `ASSETS` 綁定。
    會先送達，再撤銷舊 token。
 4. Commit 並 push 到 main。
 
-KV、D1 與 R2 均建立為新資源，名稱衝突時不會自動 import。
+KV、D1 與 R2 是新的 Terraform 資源。Durable Object 使用 Worker 類別 export，
+不由 Terraform 建立。名稱衝突時不會自動 import。
 可新增自訂 `.tf` 檔案，但須自行擴充 output/config。
 不要讓兩份 Terraform state 管理同一個資源。
 

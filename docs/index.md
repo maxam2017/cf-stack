@@ -8,8 +8,8 @@ deploy. They can be developed and deployed without cf-stack installed.
 npx cf-stack create
 ```
 
-The interactive setup asks for repository visibility and optional KV, D1, R2
-and Cron resources. It supports worker (Hono) and web-app (React Router with
+The interactive setup asks for repository visibility and optional KV, D1, R2,
+Durable Object bindings and Cron resources. It supports worker (Hono) and web-app (React Router with
 server-side rendering) [templates](templates.md).
 `create` generates local files before offering remote
 setup and deployment. `add` modifies local files only.
@@ -18,7 +18,7 @@ setup and deployment. `add` modifies local files only.
 
 | Component        | Responsibility                                                |
 | ---------------- | ------------------------------------------------------------- |
-| `resources.json` | Resource names, types, Worker bindings, secrets, Cron         |
+| `resources.json` | Resource names, Worker bindings, secrets, Cron                |
 | Terraform        | Application KV, D1 and R2 resources                           |
 | `.env.age`       | Age-encrypted public and server values                        |
 | `cf`             | bootstrap, local development, Worker deployment               |
@@ -37,6 +37,7 @@ Setup records completed steps so it can resume after a failure.
 
 - [Quick start](getting-started.md)
 - [End-to-end tutorial](tutorial.md)
+- [Cache API tutorials](cache-api.md)
 - [Environment and secrets](environment.md)
 - [Agent operating contract](agents.md)
 - [Security and costs](security.md)

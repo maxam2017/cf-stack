@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import {
   createManifest,
   withResource,
+  defaultDurableObjectClass,
   withSecret,
   withoutSecret,
   validateManifest,
@@ -22,7 +23,7 @@ import type { Manifest } from "./manifest.mjs";
 import type { PackageJson } from "./contracts.mjs";
 
 const templateRoot = fileURLToPath(new URL("../templates/", import.meta.url));
-export const TYPES = ["kv", "d1", "r2"];
+export const TYPES = ["kv", "d1", "r2", "do"];
 
 function manifestFailure(error: unknown) {
   if (error instanceof StackError) return error;
@@ -69,13 +70,26 @@ export const resourceSchema = {
       type: "object",
       propertyNames: { pattern: "^(?!CF_STACK_)[A-Z][A-Z0-9_]{0,62}$" },
       additionalProperties: {
-        type: "object",
-        additionalProperties: false,
-        required: ["type", "name"],
-        properties: {
-          type: { enum: TYPES },
-          name: { type: "string", pattern: "^[a-z][a-z0-9-]{1,61}[a-z0-9]$" },
-        },
+        oneOf: [
+          {
+            type: "object",
+            additionalProperties: false,
+            required: ["type", "name"],
+            properties: {
+              type: { enum: ["kv", "d1", "r2"] },
+              name: { type: "string", pattern: "^[a-z][a-z0-9-]{1,61}[a-z0-9]$" },
+            },
+          },
+          {
+            type: "object",
+            additionalProperties: false,
+            required: ["type", "className"],
+            properties: {
+              type: { const: "do" },
+              className: { type: "string", pattern: "^[A-Z][A-Za-z0-9]{0,62}$" },
+            },
+          },
+        ],
       },
     },
     crons: { type: "array", uniqueItems: true, items: { type: "string", maxLength: 128 } },
@@ -185,7 +199,12 @@ export async function writeTypes(root: string, manifest: Manifest) {
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
   }
-  const types = { kv: "KVNamespace", d1: "D1Database", r2: "R2Bucket" };
+  const types = {
+    kv: "KVNamespace",
+    d1: "D1Database",
+    r2: "R2Bucket",
+    do: "DurableObjectNamespace",
+  };
   await writeFile(
     path,
     [
@@ -252,9 +271,12 @@ export async function createProject({
   try {
     manifest = createManifest(name, visibility, template);
     for (const entry of resources) {
-      const [type, binding, extra] = entry.split(":");
-      requireValue(type && binding && !extra, "--resource must be type:BINDING, for example d1:DB");
-      manifest = withResource(manifest, type, binding);
+      const [type, binding, className, extra] = entry.split(":");
+      requireValue(
+        type && binding && !extra && (type === "do" || className === undefined),
+        "--resource must be type:BINDING, or do:BINDING:ClassName",
+      );
+      manifest = withResource(manifest, type, binding, undefined, className);
     }
     for (const secret of secrets) manifest = withSecret(manifest, secret);
     manifest = validateManifest({ ...manifest, crons });
@@ -313,6 +335,7 @@ export async function addResource({
   type,
   binding,
   name,
+  className,
   cron,
   dryRun = false,
 }: {
@@ -320,6 +343,7 @@ export async function addResource({
   type: string;
   binding?: string;
   name?: string;
+  className?: string;
   cron?: string;
   dryRun?: boolean;
 }) {
@@ -338,17 +362,31 @@ export async function addResource({
           crons: unchanged ? manifest.crons : [...manifest.crons, cron],
         });
       } else {
-        requireValue(TYPES.includes(type), "Resource type must be kv, d1, r2, or cron");
+        requireValue(TYPES.includes(type), "Resource type must be kv, d1, r2, do, or cron");
         requireValue(binding, "Specify --binding, for example --binding DB");
+        requireValue(
+          type === "do" || className === undefined,
+          "--class-name is only valid for Durable Objects.",
+        );
+        requireValue(
+          type !== "do" || name === undefined,
+          "Durable Objects use --class-name, not --name.",
+        );
+        const desiredClass = type === "do" ? (className ?? defaultDurableObjectClass(binding)) : "";
         const existing = manifest.resources[binding];
         if (existing) {
+          const sameResource =
+            existing.type === type &&
+            (type === "do"
+              ? existing.type === "do" && existing.className === desiredClass
+              : existing.type !== "do" && (!name || existing.name === name));
           requireValue(
-            existing.type === type && (!name || existing.name === name),
+            sameResource,
             `Binding ${binding} already exists with different settings; nothing was overwritten.`,
           );
           updated = manifest;
           unchanged = true;
-        } else updated = withResource(manifest, type, binding, name);
+        } else updated = withResource(manifest, type, binding, name, className);
       }
     } catch (error) {
       throw manifestFailure(error);

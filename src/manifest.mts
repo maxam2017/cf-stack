@@ -1,12 +1,17 @@
 // Copied into generated projects: no dependency on cf-stack at runtime.
 import { createHash, randomUUID } from "node:crypto";
 
-export type ResourceType = "kv" | "d1" | "r2";
+export type ResourceType = "kv" | "d1" | "r2" | "do";
 export type Template = "worker" | "web-app";
-export interface Resource {
-  type: ResourceType;
-  name: string;
-}
+export type Resource =
+  | {
+      type: "kv" | "d1" | "r2";
+      name: string;
+    }
+  | {
+      type: "do";
+      className: string;
+    };
 export interface Manifest {
   $schema?: string;
   schemaVersion: 1;
@@ -15,7 +20,12 @@ export interface Manifest {
   crons: string[];
   secrets?: string[];
 }
-const DEFAULT_BINDINGS: Record<string, string> = { kv: "CACHE", d1: "DB", r2: "FILES" };
+const DEFAULT_BINDINGS: Record<string, string> = {
+  kv: "CACHE",
+  d1: "DB",
+  r2: "FILES",
+  do: "DO",
+};
 export const TEMPLATES = ["worker", "web-app"];
 export const usesAssets = (template?: string) => template === "web-app";
 const SECRET_NAME = /^[A-Z][A-Z0-9_]{0,62}$/;
@@ -117,15 +127,27 @@ export function validateManifest(input: unknown): Manifest {
       fail(`invalid or reserved binding ${binding}`);
     if (binding === "ASSETS" && usesAssets(value.project.template))
       fail("ASSETS is reserved for static assets in this template");
-    if (!["kv", "d1", "r2"].includes(resource?.type)) fail(`unsupported type for ${binding}`);
-    if (typeof resource?.name !== "string" || !/^[a-z][a-z0-9-]{1,61}[a-z0-9]$/.test(resource.name))
-      fail(`invalid name for ${binding}`);
-    if (resource.name === `${value.project.name}-tfstate-${value.project.id.slice(0, 8)}`)
+    if (!["kv", "d1", "r2", "do"].includes(resource?.type)) fail(`unsupported type for ${binding}`);
+    const identity = resource.type === "do" ? resource.className : resource.name;
+    if (
+      resource.type === "do"
+        ? typeof resource.className !== "string" || !/^[A-Z][A-Za-z0-9]{0,62}$/.test(identity)
+        : typeof resource.name !== "string" || !/^[a-z][a-z0-9-]{1,61}[a-z0-9]$/.test(identity)
+    )
+      fail(`invalid ${resource.type === "do" ? "class name" : "name"} for ${binding}`);
+    if (
+      resource.type !== "do" &&
+      resource.name === `${value.project.name}-tfstate-${value.project.id.slice(0, 8)}`
+    )
       fail("the state bucket cannot be an application resource");
-    if (names.has(`${resource.type}:${resource.name}`))
-      fail(`duplicate resource name ${resource.name}`);
-    names.add(`${resource.type}:${resource.name}`);
-    if (Object.keys(resource).some((key) => !["type", "name"].includes(key)))
+    const uniqueIdentity = `${resource.type}:${identity}`;
+    if (names.has(uniqueIdentity)) fail(`duplicate resource identity ${identity}`);
+    names.add(uniqueIdentity);
+    if (
+      Object.keys(resource).some(
+        (key) => key !== "type" && key !== (resource.type === "do" ? "className" : "name"),
+      )
+    )
       fail(`unknown fields for ${binding}`);
   }
   if (
@@ -203,8 +225,23 @@ export function withoutSecret(manifest: Manifest, name: string) {
   });
 }
 
-export function withResource(manifest: Manifest, type: string, binding: string, name?: string) {
-  if (!["kv", "d1", "r2"].includes(type)) throw new Error("Resource type must be kv, d1, or r2");
+export function defaultDurableObjectClass(binding: string) {
+  return binding
+    .toLowerCase()
+    .split("_")
+    .map((part) => part[0].toUpperCase() + part.slice(1))
+    .join("");
+}
+
+export function withResource(
+  manifest: Manifest,
+  type: string,
+  binding: string,
+  name?: string,
+  className?: string,
+) {
+  if (!["kv", "d1", "r2", "do"].includes(type))
+    throw new Error("Resource type must be kv, d1, r2, or do");
   if ((manifest.secrets ?? []).includes(binding))
     throw new Error(`Binding ${binding} conflicts with a declared secret.`);
   if (Object.hasOwn(manifest.resources, binding)) {
@@ -215,6 +252,20 @@ export function withResource(manifest: Manifest, type: string, binding: string, 
       suggestBinding(type, manifest.resources),
     );
   }
+  if (type === "do") {
+    if (name) throw new Error("Durable Objects use --class-name, not --name.");
+    const resolvedClassName = className ?? defaultDurableObjectClass(binding);
+    if (!/^[A-Z][A-Za-z0-9]{0,62}$/.test(resolvedClassName))
+      throw new Error("Durable Object class names must be PascalCase identifiers.");
+    return validateManifest({
+      ...manifest,
+      resources: {
+        ...manifest.resources,
+        [binding]: { type, className: resolvedClassName },
+      },
+    });
+  }
+  if (className) throw new Error("--class-name is only valid for Durable Objects.");
   // The random project UUID supplies entropy. Deriving the short suffix keeps
   // offline previews and actual adds identical; persisted names are never rebuilt.
   const suffix = createHash("sha256")

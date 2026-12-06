@@ -294,3 +294,39 @@ test("interactive add validates against persisted bindings; explicit identical f
   assert.equal(manifest.resources.TEST.type, "kv");
   assert.equal(manifest.resources.DB.type, "d1");
 });
+test("add do accepts a class name and reports the required application export", async (t) => {
+  const dir = await mkdtemp(join(process.env.TMPDIR ?? tmpdir(), "cf-stack-cli-do-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const root = join(dir, "worker");
+  const created = await cli(["create", "test-worker", "--directory", root, "--json"], dir);
+  assert.equal(created.code, 0);
+  const added = await cli(
+    [
+      "add",
+      "do",
+      "--binding",
+      "RATE_LIMITER",
+      "--class-name",
+      "RateLimiter",
+      "--directory",
+      root,
+      "--json",
+    ],
+    dir,
+  );
+  assert.equal(added.code, 0);
+  const result = JSON.parse(added.stdout);
+  assert.deepEqual(result.data.resource, { type: "do", className: "RateLimiter" });
+  assert.ok(result.nextActions.some((action) => action.includes("RateLimiter")));
+  const manifest = JSON.parse(await readFile(join(root, "resources.json"), "utf8"));
+  assert.deepEqual(manifest.resources.RATE_LIMITER, {
+    type: "do",
+    className: "RateLimiter",
+  });
+  const wrongType = await cli(
+    ["add", "kv", "--binding", "CACHE", "--class-name", "Cache", "--directory", root, "--json"],
+    dir,
+  );
+  assert.equal(wrongType.code, 2);
+  assert.equal(JSON.parse(wrongType.stdout).error.code, "INVALID_INPUT");
+});

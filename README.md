@@ -55,9 +55,12 @@ node bin/cf-stack.js create my-service
 ## Generated project
 
 - TypeScript Worker with a `/health` endpoint, local development and production.
-- Optional KV, D1, application R2 and Cron via a shared `resources.json`.
-- Code bindings (`env.DB`) with conflict validation; separate,
-  stable `{project}-{type}-{6-hex}` physical resource names.
+- Optional KV, D1, application R2, Durable Object bindings and Cron in
+  `resources.json`.
+- Code bindings (`env.DB`) with conflict validation. KV, D1 and R2 physical
+  names use the stable `{project}-{type}-{6-hex}` pattern.
+- Durable Object SQLite class exports use the Worker deployment lifecycle, not
+  Terraform provisioning.
 - Terraform provisioning, private per-project R2 state, lockfile backend.
 - `cf` bootstrap, version-pinned development and deployment.
 - GitHub production environment secrets, main-only automatic deployment.

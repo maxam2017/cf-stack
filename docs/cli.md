@@ -24,11 +24,13 @@ JSON results and previews include `data.template`.
 ```sh
 cf-stack create my-service --visibility private \
   --resource kv:CACHE --resource d1:DB --resource r2:FILES \
+  --resource do:COUNTERS:Counter \
   --schedule "*/5 * * * *"
 ```
 
 Name: lowercase slug, 3–32 characters. Visibility defaults to private.
-Use repeated `--resource type:BINDING` and repeated `--schedule`.
+Use repeated `--resource type:BINDING`; Durable Objects may include a class name
+as `--resource do:BINDING:ClassName`. Also use repeated `--schedule`.
 Bindings are uppercase identifiers; `CF_STACK_*` is reserved.
 `ASSETS` is also reserved in web-app projects.
 They are code identifiers (`env.DB`), shared across all resource types.
@@ -38,6 +40,8 @@ existing/requested resource types and an unused suggested binding.
 
 Physical resource names are generated separately as
 `{project-name}-{kv|d1|r2}-{6-hex-suffix}` and stored, not regenerated on retries.
+Durable Objects have no Terraform resource name; their `className` identifies
+an exported Worker class and their SQLite namespace follows Worker deployment.
 The short suffix is derived from the project's random UUID and binding so add
 previews match execution. Existing resources and state bucket names are unchanged.
 
@@ -80,6 +84,7 @@ when its OAuth grant includes `account_api_tokens:create`; verify with
 cf-stack add d1 --binding DB
 cf-stack add kv --binding CACHE --name my-explicit-cache-name
 cf-stack add r2 --binding FILES
+cf-stack add do --binding COUNTERS --class-name Counter
 cf-stack add cron --schedule "0 * * * *"
 cf-stack add secret API_KEY
 ```
@@ -87,6 +92,9 @@ cf-stack add secret API_KEY
 Local changes only. The same binding/type/name is an idempotent no-op.
 Conflicting bindings fail. D1 gets an empty migrations directory, not an
 invented schema. Generated types are reconciled; custom `.tf` files are untouched.
+For `do`, export the named class from the Worker entrypoint; `add` does not edit
+application source. The generated `cf` configuration binds its SQLite-backed
+class export without adding a Terraform resource.
 
 `add secret NAME` declares a server-only value in `resources.json`. The name
 must be uppercase, cannot start with `CF_STACK_` or `VITE_`, cannot collide with

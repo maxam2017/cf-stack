@@ -5,7 +5,12 @@ const root = new URL("../", import.meta.url);
 const manifest = validateManifest(
   JSON.parse(await readFile(new URL("resources.json", root), "utf8")),
 );
-const types = { kv: "KVNamespace", d1: "D1Database", r2: "R2Bucket" };
+const types = {
+  kv: "KVNamespace",
+  d1: "D1Database",
+  r2: "R2Bucket",
+  do: "DurableObjectNamespace",
+};
 const fields = Object.entries(manifest.resources).map(
   ([binding, resource]) => `  ${binding}: ${types[resource.type]};`,
 );

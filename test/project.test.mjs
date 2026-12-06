@@ -37,6 +37,43 @@ test("manifest validates names, uniqueness, reserved bindings and stable identit
     /duplicate/,
   );
 });
+test("Durable Object resources use class identity rather than a physical resource name", () => {
+  const manifest = createManifest("my-worker");
+  const updated = withResource(manifest, "do", "RATE_LIMITER");
+  assert.deepEqual(updated.resources.RATE_LIMITER, {
+    type: "do",
+    className: "RateLimiter",
+  });
+  assert.equal(updated.project.id, manifest.project.id);
+  assert.equal(
+    withResource(manifest, "do", "COUNTERS", undefined, "AtomicCounter").resources.COUNTERS
+      .className,
+    "AtomicCounter",
+  );
+  assert.throws(
+    () => withResource(manifest, "do", "COUNTERS", undefined, "not-a-class"),
+    /PascalCase/,
+  );
+  assert.throws(
+    () =>
+      validateManifest({
+        ...manifest,
+        resources: {
+          FIRST: { type: "do", className: "Counter" },
+          SECOND: { type: "do", className: "Counter" },
+        },
+      }),
+    /duplicate resource identity/,
+  );
+  assert.throws(
+    () =>
+      validateManifest({
+        ...manifest,
+        resources: { COUNTER: { type: "do", name: "not-supported" } },
+      }),
+    /class name/,
+  );
+});
 test("binding validation and defaults use one namespace across resource types", () => {
   const resources = {
     DB: { type: "kv", name: "existing-cache" },
@@ -110,12 +147,17 @@ test("create emits an independent project and never overwrites existing targets"
   await createProject({
     name: "my-worker",
     directory: root,
-    resources: ["d1:DB", "kv:CACHE", "r2:FILES"],
+    resources: ["d1:DB", "kv:CACHE", "r2:FILES", "do:COUNTERS:Counter"],
     crons: ["*/5 * * * *"],
   });
   const manifest = await loadProject(root);
-  assert.deepEqual(Object.keys(manifest.resources), ["DB", "CACHE", "FILES"]);
+  assert.deepEqual(Object.keys(manifest.resources), ["DB", "CACHE", "FILES", "COUNTERS"]);
   assert.match(await readFile(join(root, "src/env.d.ts"), "utf8"), /DB: D1Database/);
+  assert.match(
+    await readFile(join(root, "src/env.d.ts"), "utf8"),
+    /COUNTERS: DurableObjectNamespace/,
+  );
+  assert.equal(manifest.resources.COUNTERS.className, "Counter");
   assert.match(await readFile(join(root, ".gitignore"), "utf8"), /\.cf-stack/);
   assert.match(await readFile(join(root, "scripts/manifest.mjs"), "utf8"), /validateManifest/);
   assert.ok((await readFile(join(root, "README.md"), "utf8")).includes(DOCS));
@@ -153,6 +195,47 @@ test("add is local, idempotent, preserves user files, and creates D1 migration d
     /different settings/,
   );
   assert.equal((await loadProject(root)).resources.DB.type, "d1");
+});
+test("add do declares an idempotent SQLite binding without editing application source", async (t) => {
+  const root = join(await fixture(t), "project");
+  await createProject({ name: "my-worker", directory: root });
+  const entrypoint = join(root, "src/index.ts");
+  const original = await readFile(entrypoint, "utf8");
+  const added = await addResource({
+    directory: root,
+    type: "do",
+    binding: "RATE_LIMITER",
+    className: "RateLimiter",
+  });
+  assert.deepEqual(added.resource, { type: "do", className: "RateLimiter" });
+  assert.equal((await loadProject(root)).resources.RATE_LIMITER.className, "RateLimiter");
+  assert.equal(
+    (
+      await addResource({
+        directory: root,
+        type: "do",
+        binding: "RATE_LIMITER",
+        className: "RateLimiter",
+      })
+    ).unchanged,
+    true,
+  );
+  await assert.rejects(
+    addResource({ directory: root, type: "do", binding: "RATE_LIMITER", className: "OtherClass" }),
+    /different settings/,
+  );
+  await assert.rejects(
+    addResource({ directory: root, type: "do", binding: "BAD", name: "not-a-do-class" }),
+    /--class-name/,
+  );
+  assert.equal(await readFile(entrypoint, "utf8"), original);
+  assert.match(
+    await readFile(join(root, "src/env.d.ts"), "utf8"),
+    /RATE_LIMITER: DurableObjectNamespace/,
+  );
+  const config = await readFile(join(root, "cloudflare.config.ts"), "utf8");
+  assert.match(config, /bindings\.durableObject/);
+  assert.match(config, /cfExports\.durableObject\(\{ storage: "sqlite" \}\)/);
 });
 test("add outside a project does not create metadata; symlinked manifests are refused", async (t) => {
   const root = await fixture(t);

@@ -55,10 +55,11 @@ node bin/cf-stack.js create my-service
 ## 產生的專案
 
 - TypeScript Worker、`/health` 端點、本機開發及正式環境。
-- 透過 `resources.json` 設定選用的 KV、D1、應用 R2 與 Cron。
-- 程式碼綁定（例如 `env.DB`）及衝突檢查；
-  實體名稱另以 `{project}-{type}-{6-hex}` 格式產生並保持穩定。
+- 透過 `resources.json` 設定選用的 KV、D1、應用 R2、Durable Object 綁定與 Cron。
+- 程式碼綁定（例如 `env.DB`）及衝突檢查。KV、D1 與 R2 實體名稱使用
+  `{project}-{type}-{6-hex}` 格式並保持穩定。
 - Terraform 資源配置、專案專屬的私人 R2 state 與 lockfile 後端。
+- Durable Object SQLite 類別 export 隨 Worker 部署管理，不由 Terraform 建立。
 - 使用固定版本的 `cf` 進行初始設定、開發與部署。
 - GitHub production environment secrets，僅 main 自動部署。
 - 單一 `.env` 保存本機值；公開 `VITE_*` 與僅伺服器 secrets 以 age 加密的
