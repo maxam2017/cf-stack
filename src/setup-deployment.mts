@@ -44,7 +44,7 @@ export async function deployProject({
   save,
   step,
   repoHomepage,
-}: DeploymentContext): Promise<string | undefined> {
+}: DeploymentContext): Promise<void> {
   await step("deployment", async () => {
     const git = (args: string[], extra: RunOptions = {}) =>
       exec("git", args, { cwd: root, ...extra });
@@ -216,5 +216,4 @@ export async function deployProject({
       repoHomepage = journal.url;
     }
   });
-  return repoHomepage;
 }

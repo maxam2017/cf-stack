@@ -666,7 +666,7 @@ export async function runSetupRuntime(
       },
     ); // Release and verify the guard before pushing/waiting for a Deploy run.
     if (options.deploy)
-      repoHomepage = await deployProject({
+      await deployProject({
         exec,
         gh,
         request,
