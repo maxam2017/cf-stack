@@ -65,7 +65,7 @@ State、plan 或暫存 secret 檔案不會上傳為成品。
 ## 持續安全檢查與發佈規則
 
 - `npm run security:policy` 離線檢查 Action SHA、shell 插值與發佈必要條件。
-- `npm run security:check` 掃描儲存庫、獨立 tarball 使用者及四種範本的依賴，
+- `npm run security:check` 掃描儲存庫、獨立 tarball 使用者及兩種範本的依賴，
   驗證 registry signatures，掃描 Git 歷史／目前檔案／tarball 的 secrets，
   執行本機 SAST、檢查打包內容並產生乾淨安裝的 SBOM。
   任何 advisory、偵測或掃描錯誤都會失敗，不自動忽略例外。

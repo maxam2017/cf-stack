@@ -72,7 +72,7 @@ export const options = {
 
 const commands = {
   create:
-    "Create a Worker, Hono backend, React frontend or fullstack project. Interactive mode offers setup afterwards.",
+    "Create a Worker (Hono) or React Router web app project. Interactive mode offers setup afterwards.",
   setup:
     "Provision Cloudflare/GitHub setup. Requires --yes; --deploy additionally permits initial commit/push.",
   add: "Add kv, d1, r2, cron, or secret to local files only.",
@@ -83,7 +83,7 @@ const commands = {
 const help = `cf-stack — Terraform + Cloudflare Workers + GitHub Actions
 
 cf-stack create [name] [--directory path] [--visibility private|public]
-                [--template worker|backend|frontend|fullstack]
+                [--template worker|web-app]
                 [--resource kv:CACHE --resource d1:DB --resource r2:FILES]
                 [--schedule "*/5 * * * *"] [--install] [--setup --account id --repo owner/name]
 cf-stack setup  [--directory path] --account id --repo owner/name [--yes] [--deploy]

@@ -12,7 +12,7 @@ import {
   suggestBinding,
 } from "../dist/manifest.mjs";
 import { run } from "../dist/process.mjs";
-import { destructiveChanges, authorizePlan } from "../templates/worker/scripts/safety.mjs";
+import { destructiveChanges, authorizePlan } from "../templates/base/scripts/safety.mjs";
 import { atomicJson, withLock } from "../dist/files.mjs";
 import { hostname } from "node:os";
 import { DOCS } from "../dist/errors.mjs";
@@ -130,12 +130,10 @@ test("create emits an independent project and never overwrites existing targets"
     code: "PATH_EXISTS",
   });
   assert.equal((await loadProject(root)).project.id, manifest.project.id);
-  // The generated project's tests run without any generator dependency.
-  const result = await run(process.execPath, ["--test", "test/worker.test.mjs"], {
-    cwd: root,
-    env: { NODE_TEST_CONTEXT: undefined },
-  });
-  assert.match(result.stdout, /pass 2/);
+  // Generated tests import application dependencies, not the generator.
+  const generatedTest = await readFile(join(root, "test/worker.test.mjs"), "utf8");
+  assert.match(generatedTest, /from "\.\.\/src\/index\.ts"/);
+  assert.doesNotMatch(generatedTest, /cf-stack/);
 });
 test("add is local, idempotent, preserves user files, and creates D1 migration directory", async (t) => {
   const root = join(await fixture(t), "project");

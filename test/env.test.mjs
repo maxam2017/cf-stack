@@ -78,7 +78,7 @@ test("secret declarations drive schema, types and binding conflicts", async (t) 
   assert.throws(() => withSecret(createManifest("test-project"), "CF_STACK_X"), /reserved/);
   assert.throws(() => withSecret(createManifest("test-project"), "lower_case"), /uppercase/);
   assert.throws(
-    () => withSecret(createManifest("test-project", "private", "frontend"), "ASSETS"),
+    () => withSecret(createManifest("test-project", "private", "web-app"), "ASSETS"),
     /reserved/,
   );
 });

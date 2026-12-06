@@ -19,7 +19,7 @@ async function check(path) {
 for (const dir of ["bin", "dist", "scripts", "templates", "test"]) await check(join(root, dir));
 const pkg = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
 const template = JSON.parse(
-  await readFile(join(root, "templates/worker/package.json.template"), "utf8"),
+  await readFile(join(root, "templates/base/package.json.template"), "utf8"),
 );
 if (pkg.devDependencies.cf !== template.devDependencies.cf)
   throw new Error("CLI contract and Worker template must pin the same cf version");

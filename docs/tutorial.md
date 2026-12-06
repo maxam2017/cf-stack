@@ -4,18 +4,18 @@ This walkthrough takes one project from an empty directory to a deployed Worker
 with a database, a cache, one server-only secret and one public build value. It
 also covers a teammate, a second machine, rotation and recovery.
 
-It uses the fullstack template. The environment steps are the same for every
+It uses the web-app template. The environment steps are the same for every
 template. Allow about 30 minutes, most of it waiting for setup and the first
 deployment. The [Quick start](getting-started.md) is the short version.
 
 ## What you will build
 
-| Piece         | Example name     | Reaches                 | Stored as                    |
-| ------------- | ---------------- | ----------------------- | ---------------------------- |
-| Server secret | `API_KEY`        | Worker: `c.env.API_KEY` | Encrypted in `.env.age`      |
-| Public value  | `VITE_APP_TITLE` | Browser bundle          | Encrypted in `.env.age`      |
-| D1 database   | binding `DB`     | Worker: `c.env.DB`      | `resources.json` + Terraform |
-| KV namespace  | binding `CACHE`  | Worker: `c.env.CACHE`   | `resources.json` + Terraform |
+| Piece         | Example name     | Reaches               | Stored as                    |
+| ------------- | ---------------- | --------------------- | ---------------------------- |
+| Server secret | `API_KEY`        | Worker: `env.API_KEY` | Encrypted in `.env.age`      |
+| Public value  | `VITE_APP_TITLE` | Browser bundle        | Encrypted in `.env.age`      |
+| D1 database   | binding `DB`     | Worker: `env.DB`      | `resources.json` + Terraform |
+| KV namespace  | binding `CACHE`  | Worker: `env.CACHE`   | `resources.json` + Terraform |
 
 The browser never receives `API_KEY`. The Worker never needs the plaintext
 `.env` in production; CI decrypts `.env.age` with the `AGE_KEY` secret.
@@ -41,7 +41,7 @@ See [Cloud setup](setup.md) if OAuth cannot create Account API tokens.
 
 ```sh
 npx cf-stack create support-inbox \
-  --template fullstack \
+  --template web-app \
   --visibility private \
   --resource d1:DB --resource kv:CACHE \
   --non-interactive --json
@@ -59,9 +59,9 @@ files; it does not create cloud resources.
 npm run dev
 ```
 
-Open the printed URL. The React page calls `GET /api/hello`, and
-`GET /health` reports the project ID and revision. The first run uses emulated
-D1 and KV bindings, so no cloud account is needed yet.
+Open the printed URL. The page is rendered on the Worker by a React Router
+loader, and `GET /health` reports the project ID and revision. The first run
+uses emulated D1 and KV bindings, so no cloud account is needed yet.
 
 Keep this terminal running while you work, or stop it and restart after adding
 values. Vite and `cf dev` read `.env` from the project root.
@@ -229,7 +229,7 @@ Setup prints the verified URL. Check it yourself:
 
 ```sh
 curl -sS https://support-inbox.<your-subdomain>.workers.dev/health
-curl -sS https://support-inbox.<your-subdomain>.workers.dev/api/hello
+curl -sS https://support-inbox.<your-subdomain>.workers.dev/
 ```
 
 The health response includes `ok: true`, the project ID and the deployed

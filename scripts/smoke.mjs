@@ -31,7 +31,6 @@ function run(command, args, extra = {}) {
   return result.stdout;
 }
 let dev;
-let hmr;
 async function waitFor(check, message) {
   for (let attempt = 0; attempt < 80; attempt++) {
     try {
@@ -71,8 +70,6 @@ async function startServer(binary, args) {
   return { url, log: () => log };
 }
 function stopServer() {
-  hmr?.close();
-  hmr = undefined;
   if (dev) {
     try {
       process.kill(-dev.pid, "SIGTERM");
@@ -97,35 +94,52 @@ async function smokeTemplate(template) {
   run("terraform", ["-chdir=terraform", "init", "-backend=false", "-input=false"]);
   run("terraform", ["-chdir=terraform", "validate"]);
   const cf = join(root, "node_modules/.bin/cf");
-  run(cf, ["deploy", "--prebuilt", "--mode", "production", "--no-provision", "--dry-run"]);
+  const deployArgs = ["deploy", "--prebuilt"];
+  if (template !== "web-app") deployArgs.push("--mode", "production");
+  deployArgs.push("--no-provision", "--dry-run");
+  run(cf, deployArgs);
 
   await writeFile(
     join(root, "migrations/DB/0001_smoke.sql"),
     "CREATE TABLE smoke (value TEXT NOT NULL);\nINSERT INTO smoke VALUES ('migrated');\n",
   );
   run("npm", ["run", "migrate:local"]);
-  const hono = ["backend", "fullstack"].includes(template);
-  const index = join(root, hono ? "src/app.ts" : "src/index.ts");
-  const original = await readFile(index, "utf8");
   const probe = `const row = await env.DB.prepare("SELECT value FROM smoke").first();
       await env.CACHE.put("probe", "kv-ok");
       await env.FILES.put("probe", "r2-ok");
       return Response.json({ row, kv: await env.CACHE.get("probe"), r2: await (await env.FILES.get("probe"))?.text() });`;
-  await writeFile(
-    index,
-    hono
-      ? original.replace(
-          "app.onError(",
-          `app.get("/api/__storage_probe", async (c) => { const env = c.env; ${probe} });\napp.onError(`,
-        )
-      : original.replace(
-          'if (pathname === "/health")',
-          `if (pathname === "/api/__storage_probe") {
-      ${probe}
-    }
-    if (pathname === "/health")`,
-        ),
-  );
+  if (template === "web-app") {
+    await writeFile(
+      join(root, "app/routes/probe.ts"),
+      `import type { Route } from "./+types/probe";
+import { cloudflareContext } from "../context.ts";
+
+export async function loader({ context }: Route.LoaderArgs) {
+  const { env } = context.get(cloudflareContext);
+  ${probe}
+}
+`,
+    );
+    const routesPath = join(root, "app/routes.ts");
+    const routes = await readFile(routesPath, "utf8");
+    await writeFile(
+      routesPath,
+      routes.replace(
+        '  route("api/*"',
+        '  route("api/__storage_probe", "routes/probe.ts"),\n  route("api/*"',
+      ),
+    );
+  } else {
+    const index = join(root, "src/app.ts");
+    const original = await readFile(index, "utf8");
+    await writeFile(
+      index,
+      original.replace(
+        "app.onError(",
+        `app.get("/api/__storage_probe", async (c) => { const env = c.env; ${probe} });\napp.onError(`,
+      ),
+    );
+  }
   const server = await startServer(cf, ["dev"]);
   const result = await waitFor(async () => {
     const response = await fetch(`${server.url}/api/__storage_probe`, {
@@ -136,10 +150,11 @@ async function smokeTemplate(template) {
   assert.deepEqual(result, { row: { value: "migrated" }, kv: "kv-ok", r2: "r2-ok" });
   const health = await (await fetch(`${server.url}/health`)).json();
   assert.equal(health.projectId, created.projectId);
-  if (hono) {
+  if (template === "worker") {
     assert.deepEqual(await (await fetch(`${server.url}/api/hello`)).json(), {
       message: "Hello from Hono.",
     });
+    const index = join(root, "src/app.ts");
     await writeFile(
       index,
       (await readFile(index, "utf8")).replace("Hello from Hono.", "Reloaded Hono."),
@@ -150,44 +165,37 @@ async function smokeTemplate(template) {
       `Worker reload failed: ${server.log()}`,
     );
   }
-  if (usesAssets(template)) {
-    for (const path of ["/", "/dashboard/settings"]) {
-      const response = await fetch(server.url + path);
-      assert.equal(response.status, 200);
-      assert.match(await response.text(), /<div id="root">/);
-    }
+  if (template === "web-app") {
+    const home = await fetch(server.url + "/");
+    assert.equal(home.status, 200);
+    assert.match(home.headers.get("content-type") ?? "", /text\/html/);
+    const html = await home.text();
+    assert.match(html, /Hello from the server/);
+    assert.match(html, new RegExp(created.projectId));
+    const healthResponse = await fetch(`${server.url}/health`);
+    assert.equal(healthResponse.status, 200);
+    assert.equal(healthResponse.headers.get("cache-control"), "no-store");
+    assert.equal((await healthResponse.json()).projectId, created.projectId);
     for (const path of ["/api", "/api/missing"]) {
       const response = await fetch(server.url + path);
       assert.equal(response.status, 404);
+      assert.match(response.headers.get("content-type") ?? "", /application\/json/);
       assert.deepEqual(await response.json(), { error: "Not found" });
     }
-    const client = await (await fetch(`${server.url}/@vite/client`)).text();
-    const token = client.match(/wsToken\s*=\s*"([^"]+)"/)?.[1];
-    assert.ok(token, "Vite HMR token is present");
-    hmr = new WebSocket(`${server.url.replace("http:", "ws:")}/?token=${token}`, "vite-hmr");
-    const messages = [];
-    hmr.addEventListener("message", (event) => messages.push(JSON.parse(event.data)));
-    hmr.addEventListener("error", () => {});
-    await waitFor(
-      () => messages.some((message) => message.type === "connected"),
-      "Vite HMR websocket did not connect",
-    );
-    const app = join(root, "src/client/App.tsx");
-    await fetch(`${server.url}/src/client/App.tsx`);
+    assert.equal((await fetch(server.url + "/missing")).status, 404);
+    const homePath = join(root, "app/routes/home.tsx");
     await writeFile(
-      app,
-      (await readFile(app, "utf8")).replace(`<h1>smoke-${template}</h1>`, "<h1>HMR verified</h1>"),
+      homePath,
+      (await readFile(homePath, "utf8")).replace(
+        "Hello from the server",
+        "Reloaded from the server",
+      ),
     );
     await waitFor(
-      () =>
-        messages.some(
-          (message) =>
-            message.type === "update" &&
-            message.updates?.some((update) => update.path.includes("App.tsx")),
-        ),
-      "React HMR update was not sent",
+      async () =>
+        (await (await fetch(server.url + "/")).text()).includes("Reloaded from the server"),
+      `React Router dev reload failed: ${server.log()}`,
     );
-    assert.match(await (await fetch(`${server.url}/src/client/App.tsx`)).text(), /HMR verified/);
   }
   stopServer();
 
@@ -209,22 +217,26 @@ async function smokeTemplate(template) {
   );
   await writeFile(join(root, ".cf-stack/bindings.json"), JSON.stringify(output));
   run("npm", ["run", "build"], { CF_STACK_DEPLOY: "1", GITHUB_SHA: "fixture-revision" });
-  run(cf, ["deploy", "--prebuilt", "--mode", "production", "--no-provision", "--dry-run"]);
+  run(cf, deployArgs);
   if (usesAssets(template)) {
     const preview = await startServer(join(root, "node_modules/.bin/vite"), ["preview"]);
     const deployedHealth = await (await fetch(`${preview.url}/health`)).json();
     assert.equal(deployedHealth.projectId, created.projectId);
     assert.equal(deployedHealth.revision, "fixture-revision");
-    const page = await fetch(`${preview.url}/dashboard/settings`);
+    const page = await fetch(`${preview.url}/`);
     assert.equal(page.status, 200);
-    assert.match(await page.text(), /<div id="root">/);
+    const body = await page.text();
+    assert.match(body, /Reloaded from the server/);
+    assert.match(body, /fixture-revision/);
+    const missingPage = await fetch(`${preview.url}/missing`);
+    assert.equal(missingPage.status, 404);
     const missing = await fetch(`${preview.url}/api/missing`);
     assert.equal(missing.status, 404);
     assert.deepEqual(await missing.json(), { error: "Not found" });
     stopServer();
   }
   console.log(
-    `PASS ${template}: independent build, Terraform validate, local D1/KV/R2, ${hono ? "Worker reload, " : ""}${usesAssets(template) ? "React HMR, SPA/API routing and production preview, " : ""}deployment bindings dry-run. No cloud API calls.`,
+    `PASS ${template}: independent build, Terraform validate, local D1/KV/R2, ${template === "worker" ? "Worker reload, " : "SSR/resource routing, dev reload, production preview, "}deployment bindings dry-run. No cloud API calls.`,
   );
 }
 try {

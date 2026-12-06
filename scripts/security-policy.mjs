@@ -9,7 +9,7 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 /** Local/offline release policy checks; reusable without installing scanners. */
 export async function checkSecurityPolicy(base = root) {
   let actions = 0;
-  for (const folder of [".github/workflows", "templates/worker/.github/workflows"]) {
+  for (const folder of [".github/workflows", "templates/base/.github/workflows"]) {
     for (const name of await readdir(join(base, folder))) {
       if (!/\.ya?ml$/.test(name)) continue;
       const path = join(base, folder, name);

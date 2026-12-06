@@ -20,9 +20,8 @@
 npx cf-stack create
 ```
 
-互動流程提供 worker、backend（Hono）、frontend（React + Vite）
-及 fullstack（React + Hono）範本。
-也可明確指定，例如 `--template fullstack`。
+互動流程提供 worker（Hono）與 web-app（React Router 伺服器端渲染）範本。
+也可明確指定，例如 `--template web-app`。
 進入點與路由說明見[專案範本](templates.md)。
 
 可使用各指令區塊上的分頁，查看 pnpm、Yarn 或 Bun 的啟動方式。

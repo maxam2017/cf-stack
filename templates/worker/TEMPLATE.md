@@ -1,16 +1,19 @@
 # Worker template
 
-The entry point is `src/index.ts`. `/health` returns the project ID and revision
-for deployment verification. Keep this endpoint and its no-store response.
+Hono handles routing and middleware. `src/app.ts` defines `/health` and the
+example `GET /api/hello`; `src/index.ts` exports the Worker and scheduled handler.
+Keep `/health` and its project/revision response for deployment verification.
 
-`npm run dev` starts the local Workers runtime and reloads changed server code.
-Process-local memory may reset on reload. Cron schedules live in resources.json;
-implement scheduled work in the exported `scheduled` handler.
+```sh
+npm run dev
+```
 
-Use `add` for KV, D1 or R2. Review permissions and rerun setup before pushing a
-new service category. This template does not include a router or frontend.
+The Cloudflare Vite plugin runs the API in the local Workers runtime and reloads
+changed server code. Process-local memory may reset on reload.
+Bindings are available as `c.env.DB`, `c.env.CACHE`, etc., after adding resources.
+Server secrets become `c.env.API_KEY` after `cf-stack add secret API_KEY` and the
+encrypted environment workflow in README.md. `npm test` exercises the Hono
+routes without cloud access.
 
-Server names are declared in `resources.json`; values live in the local `.env`
-and are committed only as `.env.age`. Follow the README environment flow and
-never commit plaintext. `VITE_*` values are public and not available in Worker
-code.
+Authentication, request validation, an ORM and OpenAPI generation are not
+preconfigured. Add and review these according to your API's requirements.

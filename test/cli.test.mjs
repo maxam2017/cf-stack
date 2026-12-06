@@ -25,7 +25,7 @@ test("unknown options and inappropriate flags fail rather than being ignored", a
     ["create", "demo", "--surprise"],
     ["add", "kv", "--deploy"],
     ["create", "demo", "--deploy"],
-    ["setup", "--template", "backend"],
+    ["setup", "--template", "web-app"],
   ]) {
     const result = await cli([...args, "--non-interactive", "--json"]);
     assert.equal(result.code, 2);
@@ -132,7 +132,7 @@ test("template selection is available in help, dry-run and interactive creation"
   const parent = await mkdtemp(join(process.env.TMPDIR ?? tmpdir(), "cf-stack-cli-templates-"));
   t.after(() => rm(parent, { recursive: true, force: true }));
   const help = JSON.parse((await cli(["--help", "--json"])).stdout);
-  assert.deepEqual(help.data.templates, ["worker", "backend", "frontend", "fullstack"]);
+  assert.deepEqual(help.data.templates, ["worker", "web-app"]);
   for (const template of help.data.templates) {
     const preview = await cli([
       "create",
@@ -179,7 +179,7 @@ test("template selection is available in help, dry-run and interactive creation"
             config.options.map((option) => option.value),
             help.data.templates,
           );
-          return "fullstack";
+          return "web-app";
         },
         multiselect: async () => [],
         confirm: async () => false,
@@ -187,7 +187,7 @@ test("template selection is available in help, dry-run and interactive creation"
       },
     },
   );
-  assert.equal(result.data.template, "fullstack");
+  assert.equal(result.data.template, "web-app");
 });
 test("duplicate binding flags return actionable conflict details without writing any files", async (t) => {
   const parent = await mkdtemp(join(process.env.TMPDIR ?? tmpdir(), "cf-stack-binding-"));

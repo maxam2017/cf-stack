@@ -9,22 +9,19 @@ and GitHub Actions.
 
 ## Templates
 
-| Template           | Stack                                            |
-| ------------------ | ------------------------------------------------ |
-| `worker` (default) | TypeScript Worker                                |
-| `backend`          | Hono + TypeScript                                |
-| `frontend`         | React + Vite SPA, Workers Static Assets          |
-| `fullstack`        | React + Vite SPA and Hono `/api/*` in one Worker |
+| Template           | Stack                                          |
+| ------------------ | ---------------------------------------------- |
+| `worker` (default) | Hono + TypeScript JSON API                     |
+| `web-app`          | React Router v8 SSR + Vite + React on a Worker |
 
 ```sh
-npx cf-stack create my-app --template fullstack
+npx cf-stack create my-app --template web-app
 ```
 
-One `npm run dev` starts the local Worker and, for web templates, React HMR.
-Server changes reload automatically. Web templates do not include SSR.
-Frontend and fullstack ship a light/dark theme with self-hosted Inter and
-JetBrains Mono fonts in `src/client/style.css`.
-See [template documentation](https://maxam2017.github.io/cf-stack/templates.html).
+`worker` exposes `/health` and Hono routes. `web-app` renders pages on the
+Worker with React Router and keeps `/health` and `/api/*` as JSON resource
+routes. One `npm run dev` starts the local Worker; `web-app` also provides
+React HMR. See [template documentation](https://maxam2017.github.io/cf-stack/templates.html).
 
 ```sh
 npx cf-stack create

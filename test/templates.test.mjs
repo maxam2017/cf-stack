@@ -13,7 +13,7 @@ async function fixture(t) {
   return parent;
 }
 
-for (const template of ["worker", "backend", "frontend", "fullstack"]) {
+for (const template of ["worker", "web-app"]) {
   test(`${template} generates an independent project with shared deployment contracts`, async (t) => {
     const root = join(await fixture(t), "project");
     const result = await createProject({ name: "test-project", directory: root, template });
@@ -24,11 +24,9 @@ for (const template of ["worker", "backend", "frontend", "fullstack"]) {
     assert.equal(pkg.private, true);
     assert.equal(pkg.scripts.dev, "node scripts/types.mjs && cf dev");
     assert.equal(pkg.scripts.deploy, "node scripts/deploy.mjs");
-    assert.equal(pkg.dependencies?.hono !== undefined, ["backend", "fullstack"].includes(template));
-    assert.equal(
-      pkg.dependencies?.react !== undefined,
-      ["frontend", "fullstack"].includes(template),
-    );
+    assert.equal(pkg.dependencies?.hono !== undefined, template === "worker");
+    assert.equal(pkg.dependencies?.react !== undefined, template === "web-app");
+    assert.equal(pkg.dependencies?.["react-router"] !== undefined, template === "web-app");
     assert.equal(pkg.dependencies?.["cf-stack"], undefined);
     for (const script of ["env:seal", "env:unseal", "env:check", "env:show"])
       assert.equal(pkg.scripts[script], `node scripts/env.mjs ${script.split(":")[1]}`);
@@ -58,31 +56,38 @@ for (const template of ["worker", "backend", "frontend", "fullstack"]) {
     assert.match(ignore, /!\.env\.recipients/);
     assert.doesNotMatch(await readFile(join(root, "README.md"), "utf8"), /__TEMPLATE_/);
     const config = await readFile(join(root, "vite.config.ts"), "utf8");
-    if (["frontend", "fullstack"].includes(template)) {
-      assert.match(config, /@vitejs\/plugin-react/);
-      await access(join(root, "index.html"));
-      await access(join(root, "src/client/App.tsx"));
-      const style = await readFile(join(root, "src/client/style.css"), "utf8");
-      assert.match(style, /@font-face/);
-      assert.match(style, /prefers-color-scheme: dark/);
-      for (const font of [
-        "inter-latin-wght-normal.woff2",
-        "jetbrains-mono-latin-wght-normal.woff2",
-      ]) {
-        const bytes = await readFile(join(root, "src/client/fonts", font));
-        assert.equal(bytes.subarray(0, 4).toString("latin1"), "wOF2");
-        assert.ok(bytes.length > 1000);
-      }
-      await access(join(root, "src/client/fonts/Inter-LICENSE.txt"));
-      await access(join(root, "src/client/fonts/JetBrainsMono-LICENSE.txt"));
+    if (template === "web-app") {
+      assert.match(config, /@react-router\/dev\/vite/);
+      assert.match(config, /@cloudflare\/vite-plugin/);
+      assert.doesNotMatch(config, /@vitejs\/plugin-react/);
+      for (const path of [
+        "app/root.tsx",
+        "app/context.ts",
+        "app/routes.ts",
+        "app/routes/home.tsx",
+        "app/routes/health.ts",
+        "app/routes/api.ts",
+        "workers/app.ts",
+        "react-router.config.ts",
+      ])
+        await access(join(root, path));
+      assert.match(await readFile(join(root, "react-router.config.ts"), "utf8"), /ssr:\s*true/);
+      const routerConfig = await readFile(join(root, "cloudflare.config.ts"), "utf8");
+      assert.match(routerConfig, /\.\/workers\/app\.ts/);
+      assert.match(routerConfig, /notFoundHandling: "none"/);
       assert.match(await readFile(join(root, "src/env.d.ts"), "utf8"), /ASSETS: Fetcher/);
+      await assert.rejects(access(join(root, "src/index.ts")), { code: "ENOENT" });
     } else {
       assert.doesNotMatch(config, /plugin-react/);
+      await access(join(root, "src/app.ts"));
+      await access(join(root, "src/index.ts"));
+      await access(join(root, "test/worker.test.mjs"));
+      assert.doesNotMatch(await readFile(join(root, "src/env.d.ts"), "utf8"), /ASSETS: Fetcher/);
     }
     await addResource({ directory: root, type: "d1", binding: "DB" });
     assert.equal((await loadProject(root)).project.template, template);
     assert.match(await readFile(join(root, "src/env.d.ts"), "utf8"), /DB: D1Database/);
-    const userFile = join(root, "src/index.ts");
+    const userFile = join(root, template === "web-app" ? "workers/app.ts" : "src/index.ts");
     await writeFile(userFile, "// user-owned server\n");
     await addResource({ directory: root, type: "kv", binding: "CACHE" });
     assert.equal(await readFile(userFile, "utf8"), "// user-owned server\n");
@@ -91,7 +96,7 @@ for (const template of ["worker", "backend", "frontend", "fullstack"]) {
 
 test("template previews are offline, default to worker and reject invalid choices before writes", async (t) => {
   const parent = await fixture(t);
-  for (const template of ["worker", "backend", "frontend", "fullstack"]) {
+  for (const template of ["worker", "web-app"]) {
     const result = await createProject({
       name: "test-project",
       directory: join(parent, template),
@@ -131,7 +136,7 @@ test("legacy manifests without a template remain valid and unchanged", () => {
 
 test("ASSETS is reserved for web templates but remains available in legacy worker projects", async (t) => {
   const parent = await fixture(t);
-  for (const template of ["frontend", "fullstack"]) {
+  for (const template of ["web-app"]) {
     const root = join(parent, template);
     await createProject({ name: "test-project", directory: root, template });
     await assert.rejects(
@@ -148,7 +153,7 @@ test("ASSETS is reserved for web templates but remains available in legacy worke
 
 test("web templates reject ASSETS secrets before Terraform and without revealing their values", async (t) => {
   const parent = await fixture(t);
-  for (const template of ["frontend", "fullstack"]) {
+  for (const template of ["web-app"]) {
     const root = join(parent, template);
     await createProject({ name: "test-project", directory: root, template });
     const result = await run(process.execPath, ["scripts/deploy.mjs"], {

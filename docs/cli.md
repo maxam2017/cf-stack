@@ -16,7 +16,7 @@ Dry-run describes intended operations; it does not certify cloud access.
 
 ## create
 
-Use `--template worker|backend|frontend|fullstack` to choose a
+Use `--template worker|web-app` to choose a
 [project template](templates.md). The default is `worker`; interactive mode
 asks for the template. Template selection is only available during creation.
 JSON results and previews include `data.template`.
@@ -30,7 +30,7 @@ cf-stack create my-service --visibility private \
 Name: lowercase slug, 3–32 characters. Visibility defaults to private.
 Use repeated `--resource type:BINDING` and repeated `--schedule`.
 Bindings are uppercase identifiers; `CF_STACK_*` is reserved.
-`ASSETS` is also reserved in frontend and fullstack projects.
+`ASSETS` is also reserved in web-app projects.
 They are code identifiers (`env.DB`), shared across all resource types.
 The wizard validates duplicates immediately and stays on the same question.
 Non-interactive duplicate declarations return `BINDING_CONFLICT` with the

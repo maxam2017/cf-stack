@@ -80,7 +80,7 @@ of replaced/deleted files.
 - `npm run security:policy` checks local workflow pinning, shell-expression
   boundaries and mandatory publishing gates without accessing cloud accounts.
 - `npm run security:check` runs dependency audits (repository, isolated tarball
-  consumer and all four newly resolved template graphs), registry signature
+  consumer and both newly resolved template graphs), registry signature
   verification, Gitleaks history/current-tree/tarball scans, local SAST rules,
   package inventory and a clean consumer SBOM. Every advisory or scanner
   finding/error fails the gate; exceptions must be reviewed, not silently ignored.

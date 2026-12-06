@@ -2,7 +2,7 @@
 import { createHash, randomUUID } from "node:crypto";
 
 export type ResourceType = "kv" | "d1" | "r2";
-export type Template = "worker" | "backend" | "frontend" | "fullstack";
+export type Template = "worker" | "web-app";
 export interface Resource {
   type: ResourceType;
   name: string;
@@ -16,8 +16,8 @@ export interface Manifest {
   secrets?: string[];
 }
 const DEFAULT_BINDINGS: Record<string, string> = { kv: "CACHE", d1: "DB", r2: "FILES" };
-export const TEMPLATES = ["worker", "backend", "frontend", "fullstack"];
-export const usesAssets = (template?: string) => ["frontend", "fullstack"].includes(template ?? "");
+export const TEMPLATES = ["worker", "web-app"];
+export const usesAssets = (template?: string) => template === "web-app";
 const SECRET_NAME = /^[A-Z][A-Z0-9_]{0,62}$/;
 
 export function suggestBinding(type: string = "", resources: Record<string, unknown> = {}) {

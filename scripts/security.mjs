@@ -326,7 +326,7 @@ try {
   demand(sbom.code === 0, "Cannot generate clean consumer SBOM.");
   await save("sbom.cdx.json", json(sbom.stdout));
   passed("clean consumer SBOM");
-  for (const template of ["worker", "backend", "frontend", "fullstack"]) {
+  for (const template of ["worker", "web-app"]) {
     const directory = join(scratch, template);
     await createProject({ name: `security-${template}`, directory, template });
     demand(

@@ -142,7 +142,7 @@ test("quick starts recommend OAuth and link to manual token fallback", async () 
     );
     assert.match(setup, /account_api_tokens:create/);
   }
-  const template = await readFile("templates/worker/README.md", "utf8");
+  const template = await readFile("templates/base/README.md", "utf8");
   assert.match(template, /npx cf auth login --use-keyring/);
   assert.match(template, /If setup reports missing account-token creation permissions/);
 });

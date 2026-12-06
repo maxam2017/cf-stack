@@ -1,5 +1,23 @@
 # 發佈檢查清單
 
+## 0.4.0
+
+破壞性變更：範本改為 `worker`（Hono）與 `web-app`（React Router v8 SSR）。
+移除 `backend`、`frontend` 與 `fullstack`，且不提供原地轉換指令。
+
+- `web-app` 使用 React Router framework mode、`ssr: true`、
+  Cloudflare Vite plugin 的 `ssr` environment，以及
+  `notFoundHandling: "none"`，讓未命中 asset 的路徑進到 Worker，而非 SPA fallback。
+- `/health` 與 `/api`、`/api/*` 是 React Router resource routes，一律回傳 JSON。
+  首頁使用伺服器 `loader` 驗證 SSR。
+- 共用基礎設施（Terraform、workflows、scripts、`cloudflare.config.ts`、
+  `package.json`）移到內部的 `templates/base` layer。
+  wizard 與 `--template` 只列出 `worker` 與 `web-app`。
+- `web-app` 的型別檢查會執行 `react-router typegen`；建置不帶
+  `cf build --mode`，因為 CLI 對 React Router 專案不支援 mode。
+- `ASSETS` 僅供 `web-app` 保留；產生的 assets 使用 `notFoundHandling: "none"`。
+- 更新英文與繁體中文文件、smoke 測試及打包套件檢查為兩個範本。
+
 ## 0.3.0
 
 - 為產生的專案加入單一環境流程：`.env` 留在本機、`.env.age` 為 age 加密密文、
@@ -54,11 +72,12 @@ npm run docs:build
 npm pack --dry-run
 ```
 
-在獨立目錄產生四種包含 KV、D1、R2 與 Cron 的範本，安裝依賴並執行 npm 檢查，
+在獨立目錄產生兩種包含 KV、D1、R2 與 Cron 的範本，安裝依賴並執行 npm 檢查，
 以及 Terraform `init -backend=false` 和 `validate`。也要驗證無資源的專案。
 
-Frontend／fullstack 須保留 `/health`，未知 API 回傳 JSON 404，
-頁面路徑回傳 SPA。Dev 與 production preview 都要檢查。
+`web-app` 的 `/` 須回傳伺服器渲染的 HTML，`/health` 與 `/api/*` 保持 JSON，
+未知頁面回傳 404，而不是 HTML shell。Dev 與 production preview 都要檢查。
+`worker` 須保留 `/health`、未知路徑的 JSON 404 及 scheduled handler 相容性。
 
 測試 npm tarball，不只測原始碼：
 範本 `.github` 工作流程、隱藏檔、腳本、schema 及 CLI 執行檔都須包含在內。

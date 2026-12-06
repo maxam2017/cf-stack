@@ -9,8 +9,8 @@ npx cf-stack create
 ```
 
 The interactive setup asks for repository visibility and optional KV, D1, R2
-and Cron resources. It supports worker, Hono backend, React frontend and
-React + Hono fullstack [templates](templates.md).
+and Cron resources. It supports worker (Hono) and web-app (React Router with
+server-side rendering) [templates](templates.md).
 `create` generates local files before offering remote
 setup and deployment. `add` modifies local files only.
 
@@ -47,9 +47,10 @@ Projects support local development and a single production environment using
 a personal GitHub account. Setup creates new resources; it does not adopt
 existing resources.
 
-Frontend and fullstack templates are client-rendered SPAs, not SSR frameworks.
+The web-app template renders pages on the Worker with React Router v8 and
+hydrates them in the browser; there is no client-rendered SPA template.
 Staging environments, PR previews, automatic billing setup, resource deletion
-commands and template upgrades are not supported.
+commands and in-place template upgrades are not supported.
 
 ## Verification status
 

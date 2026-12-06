@@ -373,11 +373,11 @@ export class ProductionLease {
     };
     const expected = {
       script: await readFile(
-        new URL("../templates/worker/scripts/setup-guard.mjs", import.meta.url),
+        new URL("../templates/base/scripts/setup-guard.mjs", import.meta.url),
         "utf8",
       ),
       guard: await readFile(
-        new URL("../templates/worker/.github/workflows/setup-guard.yml", import.meta.url),
+        new URL("../templates/base/.github/workflows/setup-guard.yml", import.meta.url),
         "utf8",
       ),
     };

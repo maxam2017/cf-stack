@@ -4,17 +4,17 @@
 伺服器的 secret，以及一個公開的建置值。也會走過隊友加入、新機器、輪替與
 復原流程。
 
-範例使用 fullstack 範本；所有範本的環境流程都相同。全程約需 30 分鐘，
+範例使用 web-app 範本；所有範本的環境流程都相同。全程約需 30 分鐘，
 大部分時間在等待 setup 與首次部署。較短的版本請見[快速開始](getting-started.md)。
 
 ## 你會建立什麼
 
-| 項目          | 範例名稱         | 送達位置                | 儲存方式                     |
-| ------------- | ---------------- | ----------------------- | ---------------------------- |
-| 伺服器 secret | `API_KEY`        | Worker：`c.env.API_KEY` | 加密於 `.env.age`            |
-| 公開值        | `VITE_APP_TITLE` | 瀏覽器 bundle           | 加密於 `.env.age`            |
-| D1 資料庫     | 綁定 `DB`        | Worker：`c.env.DB`      | `resources.json` + Terraform |
-| KV 命名空間   | 綁定 `CACHE`     | Worker：`c.env.CACHE`   | `resources.json` + Terraform |
+| 項目          | 範例名稱         | 送達位置              | 儲存方式                     |
+| ------------- | ---------------- | --------------------- | ---------------------------- |
+| 伺服器 secret | `API_KEY`        | Worker：`env.API_KEY` | 加密於 `.env.age`            |
+| 公開值        | `VITE_APP_TITLE` | 瀏覽器 bundle         | 加密於 `.env.age`            |
+| D1 資料庫     | 綁定 `DB`        | Worker：`env.DB`      | `resources.json` + Terraform |
+| KV 命名空間   | 綁定 `CACHE`     | Worker：`env.CACHE`   | `resources.json` + Terraform |
 
 瀏覽器永遠不會收到 `API_KEY`。正式環境的 Worker 不需要明文 `.env`；
 CI 會用 `AGE_KEY` secret 解密 `.env.age`。
@@ -40,7 +40,7 @@ npx cf auth login --use-keyring
 
 ```sh
 npx cf-stack create support-inbox \
-  --template fullstack \
+  --template web-app \
   --visibility private \
   --resource d1:DB --resource kv:CACHE \
   --non-interactive --json
@@ -57,7 +57,7 @@ npm install
 npm run dev
 ```
 
-開啟終端印出的網址。React 頁面會呼叫 `GET /api/hello`，
+開啟終端印出的網址。頁面由 Worker 上的 React Router loader 渲染，
 `GET /health` 會回報 project ID 與 revision。第一次執行使用模擬的 D1 與 KV
 綁定，因此還不需要雲端帳號。
 
@@ -221,7 +221,7 @@ Setup 會印出已驗證的網址。你也可以自行檢查：
 
 ```sh
 curl -sS https://support-inbox.<your-subdomain>.workers.dev/health
-curl -sS https://support-inbox.<your-subdomain>.workers.dev/api/hello
+curl -sS https://support-inbox.<your-subdomain>.workers.dev/
 ```
 
 健康回應會包含 `ok: true`、project ID 與已部署 revision。工作流程變綠還不夠；

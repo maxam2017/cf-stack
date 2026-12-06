@@ -21,8 +21,8 @@ the [end-to-end tutorial](tutorial.md).
 npx cf-stack create
 ```
 
-The wizard offers worker, backend (Hono), frontend (React + Vite) and fullstack
-(React + Hono) templates. To choose explicitly, pass e.g. `--template fullstack`.
+The wizard offers worker (Hono) and web-app (React Router with server-side
+rendering) templates. To choose explicitly, pass e.g. `--template web-app`.
 See [project templates](templates.md) for their entry points and routing.
 
 Use the tabs on each command block to view pnpm, Yarn or Bun launcher commands.

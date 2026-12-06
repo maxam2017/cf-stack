@@ -9,15 +9,15 @@ import { validateProductionContracts } from "../dist/production-lease.mjs";
 import { run } from "../dist/process.mjs";
 
 const deploy = await readFile(
-  new URL("../templates/worker/.github/workflows/deploy.yml", import.meta.url),
+  new URL("../templates/base/.github/workflows/deploy.yml", import.meta.url),
   "utf8",
 );
 const guard = await readFile(
-  new URL("../templates/worker/.github/workflows/setup-guard.yml", import.meta.url),
+  new URL("../templates/base/.github/workflows/setup-guard.yml", import.meta.url),
   "utf8",
 );
 const script = await readFile(
-  new URL("../templates/worker/scripts/setup-guard.mjs", import.meta.url),
+  new URL("../templates/base/scripts/setup-guard.mjs", import.meta.url),
   "utf8",
 );
 const project = createManifest("guard-worker").project;

@@ -9,9 +9,11 @@ Values are never accepted as CLI flags. For a step-by-step project, see the
 | Kind        | Names                            | Reaches                      | Storage                 |
 | ----------- | -------------------------------- | ---------------------------- | ----------------------- |
 | Public      | `VITE_*`                         | Browser bundle at build time | Encrypted in `.env.age` |
-| Server-only | `API_KEY`, other uppercase names | Worker as `c.env.API_KEY`    | Encrypted in `.env.age` |
+| Server-only | `API_KEY`, other uppercase names | Worker as `env.API_KEY`      | Encrypted in `.env.age` |
 
 Only `VITE_*` reaches the browser. Never put a server value in a `VITE_*` name.
+Hono uses `c.env.API_KEY`; React Router loaders read
+`context.get(cloudflareContext).env.API_KEY`.
 `VITE_*` values are still encrypted at rest in the repository because the
 plaintext `.env` is local-only.
 

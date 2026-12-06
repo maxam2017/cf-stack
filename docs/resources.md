@@ -25,9 +25,9 @@ existing resource. State buckets keep the separate, stable `tfstate` naming.
 
 ## Resource configuration
 
-The optional `project.template` field records `worker`, `backend`, `frontend`
-or `fullstack`; absent means legacy worker. Frontend/fullstack reserve the
-`ASSETS` binding. Editing this field does not convert application source files.
+The optional `project.template` field records `worker` or `web-app`; absent
+means legacy worker. `web-app` reserves the `ASSETS` binding. Editing this
+field does not convert application source files.
 
 ```json
 {

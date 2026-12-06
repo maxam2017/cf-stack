@@ -16,7 +16,7 @@ Dry-run 描述預定操作，不代表已驗證雲端權限。
 
 ## create
 
-可用 `--template worker|backend|frontend|fullstack`
+可用 `--template worker|web-app`
 選擇[專案範本](templates.md)。預設為 `worker`，互動模式會詢問。
 只有建立時可選擇範本，JSON 結果及預覽會包含 `data.template`。
 
@@ -29,7 +29,7 @@ cf-stack create my-service --visibility private \
 專案名稱為 3–32 字元的小寫 slug。儲存庫預設為 private。
 可重複使用 `--resource type:BINDING` 與 `--schedule`。
 綁定名稱為大寫識別字，`CF_STACK_*` 為保留名稱。
-Frontend 與 fullstack 另保留 `ASSETS` 給靜態資源。
+web-app 另保留 `ASSETS` 給靜態資源。
 它們是程式碼識別字（例如 `env.DB`），所有資源類型共用同一個命名空間。
 
 互動模式會立即檢查重複名稱，讓使用者在同一題修正。

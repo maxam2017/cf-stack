@@ -1,5 +1,26 @@
 # Release checklist
 
+## 0.4.0
+
+Breaking: the template catalog is now `worker` (Hono) and `web-app` (React
+Router v8 SSR). The `backend`, `frontend` and `fullstack` templates are
+removed; there is no in-place conversion command.
+
+- `web-app` uses React Router framework mode with `ssr: true`, the Cloudflare
+  Vite plugin `ssr` environment and `notFoundHandling: "none"` so unmatched
+  paths reach the Worker instead of an SPA fallback.
+- `/health` and `/api`, `/api/*` are React Router resource routes that always
+  return JSON. The home route uses a server `loader` to prove SSR.
+- Shared infrastructure (Terraform, workflows, scripts, `cloudflare.config.ts`,
+  `package.json`) moves to an internal `templates/base` layer. Only `worker`
+  and `web-app` appear in the wizard and `--template`.
+- `web-app` type checks run `react-router typegen`; builds omit `cf build
+--mode` because the CLI does not support modes for React Router projects.
+- `ASSETS` is reserved only for `web-app`. Generated assets use
+  `notFoundHandling: "none"`.
+- Updates English and 繁體中文 docs, smoke tests and packed-package checks for
+  the two-template catalog.
+
 ## 0.3.0
 
 - Adds one environment workflow for generated projects: `.env` is local,
@@ -58,12 +79,14 @@ npm run docs:build
 npm pack --dry-run
 ```
 
-Generate all four templates with KV, D1, R2 and Cron; install dependencies,
-run npm checks, and run Terraform `init -backend=false` plus `validate`.
-Also verify an empty-resource project.
+Generate both templates with KV, D1, R2 and Cron; install dependencies, run
+npm checks, and run Terraform `init -backend=false` plus `validate`. Also verify
+an empty-resource project.
 
-Frontend/fullstack must preserve `/health`, return JSON 404 for missing API
-routes and serve the SPA on page routes. Check both dev and production preview.
+`web-app` must return server-rendered HTML from `/`, keep `/health` and
+`/api/*` as JSON, and return 404 for unknown pages instead of an HTML shell.
+Check both dev and production preview. `worker` must preserve `/health`, JSON
+404 for unknown paths and scheduled-handler compatibility.
 
 Test the npm tarball, not just source checkout: template `.github` workflows,
 dotfiles, scripts, schema and CLI executable must be included. Verify

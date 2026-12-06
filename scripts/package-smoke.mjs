@@ -94,13 +94,24 @@ async function verifyTemplate(bin, template) {
     /__PROJECT_NAME__|__CF_STACK_DOCS__/,
   );
   await access(join(project, "TEMPLATE.md"));
-  if (["frontend", "fullstack"].includes(template)) {
-    await access(join(project, "src/client/App.tsx"));
-    await access(join(project, "src/client/style.css"));
-    await access(join(project, "src/client/fonts/inter-latin-wght-normal.woff2"));
-    await access(join(project, "src/client/fonts/jetbrains-mono-latin-wght-normal.woff2"));
+  if (template === "worker") {
+    await access(join(project, "src/app.ts"));
+    assert.ok(pkg.dependencies?.hono, "worker template must depend on Hono");
   }
-  if (["backend", "fullstack"].includes(template)) await access(join(project, "src/app.ts"));
+  if (template === "web-app") {
+    for (const path of [
+      "app/routes.ts",
+      "app/routes/health.ts",
+      "app/root.tsx",
+      "workers/app.ts",
+      "react-router.config.ts",
+    ])
+      await access(join(project, path));
+    assert.ok(pkg.dependencies["react-router"], "web-app template must depend on React Router");
+    assert.ok(pkg.devDependencies["@react-router/dev"]);
+    assert.equal(pkg.dependencies.hono, undefined);
+    await assert.rejects(access(join(project, "src/index.ts")), { code: "ENOENT" });
+  }
   run("npm", ["install", "--no-audit", "--no-fund"], project);
   run("npm", ["run", "check"], project);
   console.log(
@@ -148,10 +159,9 @@ try {
       `PASS packed TypeScript CLI: ${sources.length} compiled modules; no runtime TypeScript compiler; install scripts disabled.`,
     );
   }
-  for (const template of ["worker", "backend", "frontend", "fullstack"])
-    await verifyTemplate(bin, template);
+  for (const template of ["worker", "web-app"]) await verifyTemplate(bin, template);
   console.log(
-    `PASS: ${packageSpec ? "registry package" : "local npm tarball"} ${installed.name}@${installed.version}; all four templates verified. No publication performed by this test.`,
+    `PASS: ${packageSpec ? "registry package" : "local npm tarball"} ${installed.name}@${installed.version}; both templates verified. No publication performed by this test.`,
   );
 } finally {
   await rm(temp, { recursive: true, force: true });

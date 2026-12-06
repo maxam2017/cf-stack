@@ -91,7 +91,7 @@ export const resourceSchema = {
         properties: {
           project: {
             required: ["template"],
-            properties: { template: { enum: ["frontend", "fullstack"] } },
+            properties: { template: { enum: ["web-app"] } },
           },
         },
       },
@@ -145,6 +145,7 @@ async function copyTemplates(target: string, name: string, template: string) {
   if (spec.dependencies) pkg.dependencies = { ...pkg.dependencies, ...spec.dependencies };
   if (spec.devDependencies)
     pkg.devDependencies = { ...pkg.devDependencies, ...spec.devDependencies };
+  if (spec.scripts) pkg.scripts = { ...pkg.scripts, ...spec.scripts };
   files.set("package.json", JSON.stringify(pkg, null, 2) + "\n");
   for (const [relative, value] of files) {
     const output = join(target, relative);
@@ -162,10 +163,16 @@ async function copyTemplates(target: string, name: string, template: string) {
 }
 
 export async function writeTypes(root: string, manifest: Manifest) {
-  requireValue(
-    !(await lstat(join(root, "src"))).isSymbolicLink(),
-    "Refusing symlinked src directory",
-  );
+  const src = join(root, "src");
+  let srcStat;
+  try {
+    srcStat = await lstat(src);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    await mkdir(src, { recursive: true });
+    srcStat = await lstat(src);
+  }
+  requireValue(!srcStat.isSymbolicLink(), "Refusing symlinked src directory");
   const path = join(root, "src/env.d.ts");
   try {
     const stat = await lstat(path);

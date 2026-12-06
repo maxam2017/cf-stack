@@ -185,7 +185,7 @@ test("add secret refuses linked .env.example before changing the manifest", asyn
 test("release policy rejects mutable actions, shell interpolation and missing security/provenance gates", async (t) => {
   const { parent } = await fixture(t);
   const base = join(parent, "policy");
-  for (const directory of [".github/workflows", "templates/worker/.github/workflows"]) {
+  for (const directory of [".github/workflows", "templates/base/.github/workflows"]) {
     await cp(new URL(`../${directory}/`, import.meta.url), join(base, directory), {
       recursive: true,
     });

@@ -24,9 +24,8 @@
 
 ## 資源設定
 
-選用的 `project.template` 記錄 `worker`、`backend`、`frontend`
-或 `fullstack`；未設定時視為舊版 worker。
-Frontend／fullstack 保留 `ASSETS` 綁定。
+選用的 `project.template` 記錄 `worker` 或 `web-app`；未設定時視為舊版 worker。
+web-app 保留 `ASSETS` 綁定。
 修改此欄位不會轉換應用程式碼。
 
 ```json

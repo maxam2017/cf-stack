@@ -9,21 +9,18 @@
 
 ## 範本
 
-| 範本             | 技術組合                                           |
-| ---------------- | -------------------------------------------------- |
-| `worker`（預設） | TypeScript Worker                                  |
-| `backend`        | Hono + TypeScript                                  |
-| `frontend`       | React + Vite SPA，Workers Static Assets            |
-| `fullstack`      | React + Vite SPA 與 Hono `/api/*`，共用一個 Worker |
+| 範本             | 技術組合                                          |
+| ---------------- | ------------------------------------------------- |
+| `worker`（預設） | Hono + TypeScript JSON API                        |
+| `web-app`        | React Router v8 SSR + Vite + React，執行於 Worker |
 
 ```sh
-npx cf-stack create my-app --template fullstack
+npx cf-stack create my-app --template web-app
 ```
 
-使用一個 `npm run dev` 啟動本機 Worker 與網頁範本的 React HMR。
-伺服器程式碼會自動重新載入。網頁範本不包含 SSR。
-Frontend 與 fullstack 在 `src/client/style.css` 提供亮暗色主題，
-並自行託管 Inter 與 JetBrains Mono 字型。
+`worker` 提供 `/health` 與 Hono 路由。`web-app` 由 React Router 在 Worker 上
+渲染頁面，`/health` 與 `/api/*` 則是 JSON resource routes。
+使用一個 `npm run dev` 啟動本機 Worker；`web-app` 另外提供 React HMR。
 詳見[範本文件](https://maxam2017.github.io/cf-stack/zh-TW/templates.html)。
 
 ## 建立專案

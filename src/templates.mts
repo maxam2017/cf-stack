@@ -6,39 +6,33 @@ export interface TemplateSpec {
   layers: string[];
   dependencies?: Record<string, string>;
   devDependencies?: Record<string, string>;
+  scripts?: Record<string, string>;
 }
 export const templateCatalog: Record<string, TemplateSpec> = {
   worker: {
     label: "Worker",
-    stack: "TypeScript Worker",
-    layers: ["worker"],
-  },
-  backend: {
-    label: "Backend",
     stack: "Hono + TypeScript",
-    layers: ["worker", "backend"],
+    layers: ["base", "worker"],
     dependencies: { hono: "^4.13.23" },
   },
-  frontend: {
-    label: "Frontend",
-    stack: "React + Vite + TypeScript",
-    layers: ["worker", "frontend"],
-    dependencies: { react: "^19.3.1", "react-dom": "^19.3.1" },
-    devDependencies: {
-      "@types/react": "^19.0.0",
-      "@types/react-dom": "^19.0.0",
-      "@vitejs/plugin-react": "^5.2.0",
+  "web-app": {
+    label: "Web app",
+    stack: "React Router + Vite + TypeScript",
+    layers: ["base", "web-app"],
+    dependencies: {
+      isbot: "^5.2.5",
+      react: "^19.3.1",
+      "react-dom": "^19.3.1",
+      "react-router": "8.5.3",
     },
-  },
-  fullstack: {
-    label: "Fullstack",
-    stack: "React + Vite + Hono",
-    layers: ["worker", "backend", "frontend", "fullstack"],
-    dependencies: { hono: "^4.13.23", react: "^19.3.1", "react-dom": "^19.3.1" },
     devDependencies: {
+      "@react-router/dev": "8.5.3",
       "@types/react": "^19.0.0",
       "@types/react-dom": "^19.0.0",
-      "@vitejs/plugin-react": "^5.2.0",
+    },
+    scripts: {
+      build: "node scripts/types.mjs && cf build",
+      typecheck: "node scripts/types.mjs && react-router typegen && tsc --noEmit",
     },
   },
 };
