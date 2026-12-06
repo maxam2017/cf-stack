@@ -14,8 +14,9 @@ removed; there is no in-place conversion command.
 - Shared infrastructure (Terraform, workflows, scripts, `cloudflare.config.ts`,
   `package.json`) moves to an internal `templates/base` layer. Only `worker`
   and `web-app` appear in the wizard and `--template`.
-- `web-app` type checks run `react-router typegen`; builds omit `cf build
---mode` because the CLI does not support modes for React Router projects.
+- `web-app` type checks run `react-router typegen`; builds omit the
+  `cf build --mode` flag because the CLI does not support modes for React
+  Router projects.
 - `ASSETS` is reserved only for `web-app`. Generated assets use
   `notFoundHandling: "none"`.
 - Updates English and 繁體中文 docs, smoke tests and packed-package checks for
