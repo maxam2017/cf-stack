@@ -99,6 +99,9 @@ node bin/cf-stack.js create my-service --resource d1:DB \
 npm run lint
 npm run format:check
 npm run typecheck
+npm run security:policy
+# 完整掃描需安裝固定版本的 Semgrep，詳見 docs/security.md。
+npm run security:check
 npm test
 npm run test:template
 npm run test:package

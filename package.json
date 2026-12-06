@@ -48,10 +48,13 @@
     "test": "node --test test/*.test.mjs",
     "test:template": "node scripts/smoke.mjs",
     "test:package": "node scripts/package-smoke.mjs",
+    "security:policy": "node scripts/security-policy.mjs",
+    "presecurity:check": "npm run build",
+    "security:check": "node scripts/security.mjs",
     "check": "npm run build && npm run typecheck && npm run lint && npm run format:check && node scripts/check.mjs",
     "docs:dev": "node scripts/docs.mjs --serve",
     "docs:build": "node scripts/docs.mjs",
-    "prepublishOnly": "npm run check && npm test && npm run docs:build"
+    "prepublishOnly": "npm run security:policy && npm audit --audit-level=low && npm run check && npm test && npm run docs:build"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.0.0",

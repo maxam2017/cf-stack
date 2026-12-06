@@ -21,6 +21,12 @@ Secrets are uploaded to GitHub environment secrets using stdin. Setup's
 subprocess runner captures and withholds potentially sensitive failure output.
 Worker application secrets are separate from deployment credentials.
 
+The CLI runner strips inherited bootstrap/Cloudflare tokens, age keys and key-file
+paths, backend/R2 credentials and legacy Worker secrets by default. Callers must
+explicitly pass credentials for the intended transport (for example cf's
+`CLOUDFLARE_API_TOKEN`). gh authentication remains available to gh; this is not an
+environment sandbox or an allowlist of every possible secret variable.
+
 Application values use the [environment workflow](environment.md): the
 plaintext `.env` stays local (mode 0600), committed `.env.age` is age ciphertext,
 and `.env.recipients` is public. The private identity is never committed.
@@ -48,6 +54,56 @@ values from the build subprocess environment.
 No state, plan or temporary secret files are uploaded as artifacts.
 Temporary Worker secret and Terraform plan files are deleted in `finally`.
 This does not guarantee forensic erasure from a machine's storage.
+
+External Actions in the repository and generated workflows are pinned to full
+commit SHAs. Checkouts do not persist Git credentials. Update pins through
+reviewed changes; existing setup guards must follow the
+[guard upgrade procedure](production-guard.md#upgrade-an-older-generated-project).
+
+## Local file safety
+
+Managed environment files and identities reject symbolic links, hard-linked
+files and non-regular entries with `UNSAFE_PATH`, even when `--force` is supplied.
+Writes use exclusive, restrictive-permission temporary files and atomic directory
+entry replacement; they never truncate or chmod an existing destination path.
+Plaintext temporaries stay under the ignored `.env.*` pattern. New-file
+publication is exclusive, so a concurrent create is not silently overwritten.
+
+Use a trusted project directory with no concurrent untrusted writers. A linked
+immediate parent is refused, but Node's path-based filesystem APIs do not provide
+a complete sandbox against an attacker able to replace ancestor directories with
+the same operating-system privileges. This also does not promise forensic erasure
+of replaced/deleted files.
+
+## Repeatable security checks and release policy
+
+- `npm run security:policy` checks local workflow pinning, shell-expression
+  boundaries and mandatory publishing gates without accessing cloud accounts.
+- `npm run security:check` runs dependency audits (repository, isolated tarball
+  consumer and all four newly resolved template graphs), registry signature
+  verification, Gitleaks history/current-tree/tarball scans, local SAST rules,
+  package inventory and a clean consumer SBOM. Every advisory or scanner
+  finding/error fails the gate; exceptions must be reviewed, not silently ignored.
+- Scanner versions/checksums are pinned in `security/scanners.json`; Semgrep
+  rules are committed in `security/semgrep.yml`. Install the specified Semgrep
+  version and set `SEMGREP_BIN` if it is not on PATH. The runner downloads
+  checksum-verified Gitleaks on macOS/Linux x64/ARM64.
+- TypeScript `.mts` files are scanned through byte-identical `.ts` copies, with
+  coverage assertions and positive rule-detection self-tests. Metrics are off;
+  only sanitized metadata/locations and the SBOM are retained locally. Source is
+  not submitted to a hosted analysis service. Rules are a focused baseline, not
+  exhaustive cross-file vulnerability detection.
+- The **Security** workflow runs for PRs, main, weekly schedules and manual
+  requests. **Publish** depends on it and requests npm provenance. Unsupported
+  source visibility/provenance configuration blocks publishing; there is no
+  automatic downgrade or repository-visibility change.
+- Configure branch protection to require **Security / scan**, review npm Trusted
+  Publisher settings and retain the resulting evidence according to your team's
+  policy. These account-side controls are not configured by local checks.
+
+Scanning cannot certify absence of malware/vulnerabilities or security-team
+approval. Dependency ranges, advisories and runner settings change; review the
+exact release artifact and obtain human approval of the supported threat model.
 
 ## Costs
 

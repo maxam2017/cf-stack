@@ -17,6 +17,10 @@ Secrets 透過 stdin 上傳到 GitHub environment secrets。
 Setup 的子程序執行器會攔截並隱藏可能含敏感資訊的錯誤輸出。
 Worker 應用程式 secrets 與部署憑證分開。
 
+CLI 子程序預設移除繼承的 bootstrap／Cloudflare token、age key 與 key 路徑、
+backend／R2 憑證及舊 Worker secrets。只有指定的 transport 才明確傳入需要的值。
+gh 驗證仍保留；這不是所有秘密變數的白名單，也不是執行環境沙箱。
+
 應用程式值使用[環境變數流程](environment.md)：明文 `.env` 僅留在本機
 （mode 0600），提交的 `.env.age` 是 age 密文，`.env.recipients` 為公開資訊，
 私密身分絕不提交。部署只在 runner 解密，透過 mode-0600 JSON 檔傳遞伺服器值，
@@ -40,6 +44,45 @@ Deploy 與 setup guard 共用會排隊的 `production` concurrency group，
 State、plan 或暫存 secret 檔案不會上傳為成品。
 暫存 Worker secret 及 Terraform plan 會在 `finally` 刪除，
 但不保證從儲存裝置上進行鑑識等級的抹除。
+
+儲存庫及產生的工作流程都將外部 Actions 固定到完整 commit SHA，checkout
+不保留 Git 憑證。更新必須經過審查，既有 setup guard 請依照
+[升級流程](production-guard.md#升級舊專案)，不要直接略過協定檢查。
+
+## 本機檔案安全
+
+管理的環境檔與 age 身分檔必須是單一連結的一般檔案。Symlink、hardlink、
+非一般檔案及直接連結的上層目錄會被拒絕；`--force` 也不能略過，
+錯誤代碼為 `UNSAFE_PATH`。
+
+寫入使用限制權限且獨占建立的暫存檔，再原子替換目錄項目，不會透過目的路徑
+截斷檔案或改權限。明文暫存檔符合忽略的 `.env.*` 規則；建立新檔時不會覆蓋
+另一個同時建立的檔案。
+
+專案與身分目錄必須可信任，不可同時有不可信的寫入者。Node 的路徑式 API
+不能完全隔離具相同 OS 權限、能替換祖先目錄的攻擊者，也不保證鑑識等級抹除。
+
+## 持續安全檢查與發佈規則
+
+- `npm run security:policy` 離線檢查 Action SHA、shell 插值與發佈必要條件。
+- `npm run security:check` 掃描儲存庫、獨立 tarball 使用者及四種範本的依賴，
+  驗證 registry signatures，掃描 Git 歷史／目前檔案／tarball 的 secrets，
+  執行本機 SAST、檢查打包內容並產生乾淨安裝的 SBOM。
+  任何 advisory、偵測或掃描錯誤都會失敗，不自動忽略例外。
+- 工具版本與 Gitleaks 雜湊固定於 `security/scanners.json`；SAST 規則提交在
+  `security/semgrep.yml`。安裝指定 Semgrep 版本，必要時設定 `SEMGREP_BIN`。
+  Gitleaks 支援 macOS／Linux x64／ARM64，下載後先驗證 SHA-256。
+- `.mts` 透過內容相同的 `.ts` 副本掃描，並驗證涵蓋全部模組及規則可偵測已知案例。
+  關閉 metrics，不上傳原始碼至代管分析服務，只保留去敏感的中介資料、位置與 SBOM。
+  此為聚焦的基本規則，不是完整跨檔案漏洞證明。
+- **Security** 工作流程在 PR、main、每週排程及手動要求時執行。
+  **Publish** 必須先通過它，且要求 npm provenance。來源可見性或 npm 設定不支援時
+  直接阻擋發佈，不會自動降級或改變儲存庫可見性。
+- 請另在 branch protection 要求 **Security / scan**、審查 npm Trusted Publisher，
+  並依團隊規則保存證據。本機檢查不會修改這些帳號端設定。
+
+掃描不能認證完全沒有惡意程式／漏洞或代表 security team 核准。
+依賴版本、advisory 與 runner 設定可能改變，發佈前仍須審查確切成品及威脅模型。
 
 ## 費用
 

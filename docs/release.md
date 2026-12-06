@@ -129,10 +129,18 @@ workflow `publish.yml`, no environment, and allow direct `npm publish`.
 Approve the staged version through npm with human 2FA. Pending staged versions
 reserve their version number, so do not dispatch a direct publish of that same
 version before approval. Subsequent versions publish from CI using OIDC.
-The source repository and npm package are public. The workflow currently
-disables provenance, as it was configured while the source repository was
-private. A newly configured trusted publisher must
+The source repository and npm package are public. Publishing now requires
+`--provenance` and a successful reusable **Security** workflow for the same
+revision. If source visibility or npm configuration cannot support provenance,
+publishing fails; do not silently disable it or change repository visibility.
+A newly configured trusted publisher must
 complete its first publish within two days.
+
+Before requesting publication, run `npm run security:check` using the pinned
+scanner version from `security/scanners.json`. Retain its sanitized evidence,
+tarball digest and consumer SBOM. Require the **Security / scan** check in branch
+protection and independently review trusted-publisher settings. Local tests do
+not prove those account-side controls or a successful provenance attestation.
 
 The package has no postinstall hook. Generated projects do not depend on it.
 

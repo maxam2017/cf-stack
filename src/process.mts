@@ -4,6 +4,7 @@
  */
 import { spawn } from "node:child_process";
 import { StackError } from "./errors.mjs";
+import { credentialFreeEnvironment } from "./envfile.mjs";
 
 export interface RunOptions {
   cwd?: string;
@@ -27,7 +28,7 @@ export function run(
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, {
       cwd,
-      env: { ...process.env, CF_SEND_TELEMETRY: "false", ...env },
+      env: { ...credentialFreeEnvironment(), CF_SEND_TELEMETRY: "false", ...env },
       stdio: ["pipe", "pipe", "pipe"],
       shell: false,
     });

@@ -83,6 +83,9 @@ Missing or modified coordination contracts fail with
    commit unrelated application changes as part of this upgrade.
 
 The guard workflow/script are a versioned protocol and must match the template.
+This includes the checkout action's immutable commit SHA. Older tag-based guards
+must be upgraded through the procedure above before credential rotation; setup
+does not rewrite remote workflows or accept an unpinned fallback automatically.
 The CLI checks parsed YAML, so comments/formatting changes are harmless, but
 extra permissions, environments, jobs, alternate checkout sources or altered
 holding logic are rejected. Deploy may keep custom steps while retaining its

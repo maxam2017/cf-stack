@@ -139,9 +139,19 @@ CLI 會拒絕 `add secret` 與 `env ci-key`，避免寫入舊專案無法讀取�
 - 值只能透過隱藏提示或 `--stdin` 傳入。
 - JSON 輸出、錯誤與報告只含名稱與檔案路徑，不含值。
 - `.env` 為 mode 0600，且必須保持忽略。
+- 管理的環境檔、example、recipient 與 age 身分檔必須是單一連結的一般檔案。
+  Symlink／hardlink／非一般檔案回傳 `UNSAFE_PATH`，`--force` 不能略過安全檢查。
+- 寫入使用私密暫存檔原子替換目錄項目。目錄須可信任且沒有同時進行的不可信寫入，
+  路徑式 API 不是同權限使用者的檔案系統沙箱。
 - 部署會拒絕缺少或未宣告的伺服器名稱。
 - 伺服器值出現在建置輸出時，洩漏防護會使部署失敗。
 - `.env.age` 與 `.env.recipients` 必須一起提交，確保 recipients 同步。
+
+本次強化前產生的專案，請使用目前 CLI 產生本機參考專案，審查並一起更新
+`scripts/env.mjs` 與 `scripts/deploy.mjs`。部署腳本會使用環境模組的憑證過濾函式。
+不要重新產生應用程式、覆寫自訂 Terraform，或改寫 `.env`、`.env.age`、
+recipients 與身分檔。Action pin 變更請另依
+[正式環境協調機制](production-guard.md#升級舊專案)審查升級。
 
 延伸閱讀：[安全與費用](security.md)、[雲端設定](setup.md)、[CLI 參考](cli.md)、
 [完整教學](tutorial.md)。

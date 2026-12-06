@@ -27,7 +27,7 @@ jobs:
       CF_STACK_LEASE_ID: ${{ inputs.lease_id }}
       CF_STACK_PROJECT_ID: ${{ inputs.project_id }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
       - name: Validate lease request

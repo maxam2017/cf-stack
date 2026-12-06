@@ -100,6 +100,9 @@ that can create repositories, environments and Actions secrets.
 npm run lint
 npm run format:check
 npm run typecheck
+npm run security:policy
+# Full security scan requires the pinned Semgrep tool; see docs/security.md.
+npm run security:check
 npm test
 npm run test:template
 npm run test:package

@@ -122,8 +122,15 @@ environment 留空，並允許直接 `npm publish`。
 後續版本由 CI 透過 OIDC 發佈。
 
 原始碼儲存庫與 npm 套件目前均為公開。
-工作流程仍停用 provenance，因為它是在原始碼為私人時設定的。
+發佈現在要求 `--provenance`，並且同一 revision 的可重用 **Security** 工作流程
+必須先通過。來源可見性或 npm 設定不支援時會阻擋發佈，
+不可自動停用 provenance 或變更儲存庫可見性。
 新的 Trusted Publisher 須在兩天內完成首次成功發佈。
+
+要求發佈前，依 `security/scanners.json` 安裝固定版本工具並執行
+`npm run security:check`，保留去敏感的證據、tarball 雜湊與使用者安裝的 SBOM。
+另在 branch protection 要求 **Security / scan**，獨立審查 Trusted Publisher 設定；
+本機測試不能證明帳號端控制或實際 provenance attestation 已成功。
 
 套件沒有 postinstall hook，產生的專案不依賴它。
 

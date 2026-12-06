@@ -152,9 +152,23 @@ project cannot read. `VITE_*` values alone still work after `env init`.
 - Values are accepted only through a hidden prompt or `--stdin`.
 - JSON output, errors and reports contain names and file paths, not values.
 - `.env` is mode 0600 and must stay ignored.
+- Managed env files, examples, recipient files and age identities must be regular,
+  single-link files. Symlinks/hardlinks/non-regular targets fail with `UNSAFE_PATH`;
+  `--force` permits replacing a regular file, not bypassing path safety.
+- Writes atomically replace directory entries using private temporary files.
+  Keep project/identity directories trusted and free from concurrent untrusted
+  writers; path APIs are not a same-user filesystem sandbox.
 - Deployment rejects missing or undeclared server keys.
 - The build leak guard fails deployment when a server value appears in output.
 - Commit `.env.age` and `.env.recipients` together so recipients stay in sync.
+
+For projects generated before this hardening, create a fresh local reference
+project with the current CLI and review/copy `scripts/env.mjs` and
+`scripts/deploy.mjs` together. The deploy script uses the environment module's
+credential-filtering helper. Do not regenerate application source, replace
+custom Terraform, or overwrite `.env`, `.env.age`, recipients or identities.
+Workflow pin changes require a separate reviewed guard upgrade as documented in
+[production coordination](production-guard.md#upgrade-an-older-generated-project).
 
 Related: [Security and costs](security.md), [Cloud setup](setup.md),
 [CLI reference](cli.md), [End-to-end tutorial](tutorial.md).

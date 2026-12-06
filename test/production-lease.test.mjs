@@ -40,6 +40,7 @@ test("the shipped guard protocol shares a queued, non-cancelling production mute
 });
 test("guard validation rejects secret environments, extra jobs, permissions, and altered checkout sources", () => {
   const changes = [
+    guard.replace(/actions\/checkout@[a-f0-9]{40}/, "actions/checkout@v4"),
     guard.replace("contents: read", "contents: write"),
     guard.replace(
       "    name: Hold production lease",

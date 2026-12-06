@@ -2,7 +2,7 @@
  * CLI policy around the standalone environment encryption module.
  * Accept secret values through stdin or hidden prompts, never argv or reports.
  */
-import { chmod, lstat, readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadProject, removeSecret } from "./project.mjs";
@@ -38,6 +38,9 @@ import {
   setEnvLine,
   summarizeCheck,
   unsealEnv,
+  fileExists,
+  readText,
+  writeManagedFile,
 } from "./envfile.mjs";
 
 const ENV_MODULE = fileURLToPath(new URL("./envfile.mjs", import.meta.url));
@@ -75,48 +78,47 @@ const GITIGNORE_BLOCK = `# Plaintext env and generated client overrides stay loc
 !.env.age.meta.json
 `;
 
-function envFailure(error: unknown) {
+export function envFailure(error: unknown) {
   if (!(error instanceof EnvError)) return error;
-  const exitCode = ["ENV_TRACKED", "KEY_EXISTS", "ENV_EXISTS"].includes(error.code)
-    ? 3
-    : ["NO_ENV_FILE", "NO_SEALED_ENV", "NO_IDENTITY", "DECRYPT_FAILED", "NO_RECIPIENTS"].includes(
-          error.code,
-        )
-      ? 4
-      : 2;
+  const exitCode =
+    error.code === "UNSAFE_PATH"
+      ? 6
+      : ["ENV_TRACKED", "KEY_EXISTS", "ENV_EXISTS"].includes(error.code)
+        ? 3
+        : [
+              "NO_ENV_FILE",
+              "NO_SEALED_ENV",
+              "NO_IDENTITY",
+              "DECRYPT_FAILED",
+              "NO_RECIPIENTS",
+            ].includes(error.code)
+          ? 4
+          : 2;
   return new StackError(error.code, error.message, { exitCode, guide: "environment" });
 }
 
 async function exists(path: string) {
-  try {
-    const info = await lstat(path);
-    if (info.isSymbolicLink())
-      throw new StackError("UNSAFE_PATH", `Refusing symlink: ${path}`, { exitCode: 6 });
-    return info.isFile();
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
-    throw error;
-  }
+  return fileExists(path);
 }
 
 async function ensureEnvModule(directory: string) {
   const path = join(directory, "scripts/env.mjs");
   if (await exists(path)) return false;
   const content = await readFile(ENV_MODULE);
-  await writeFile(path, content, { flag: "wx", mode: 0o644 });
+  await writeManagedFile(path, content, { overwrite: false, mode: 0o644 });
   return true;
 }
 
 async function ensureExample(directory: string) {
   const path = join(directory, ".env.example");
   if (await exists(path)) return false;
-  await writeFile(path, EXAMPLE, { flag: "wx" });
+  await writeManagedFile(path, EXAMPLE, { overwrite: false });
   return true;
 }
 
 async function ensureScripts(directory: string) {
   const path = join(directory, "package.json");
-  const pkg = JSON.parse(await readFile(path, "utf8")) as PackageJson;
+  const pkg = JSON.parse((await readText(path)) ?? "{}") as PackageJson;
   pkg.scripts ??= {};
   let changed = false;
   for (const [name, command] of Object.entries(ENV_SCRIPTS)) {
@@ -130,17 +132,17 @@ async function ensureScripts(directory: string) {
     pkg.devDependencies["age-encryption"] = "^0.3.1";
     changed = true;
   }
-  if (changed) await writeFile(path, `${JSON.stringify(pkg, null, 2)}\n`);
+  if (changed) await writeManagedFile(path, `${JSON.stringify(pkg, null, 2)}\n`);
   return changed;
 }
 
 async function ensureGitignore(directory: string) {
   const path = join(directory, ".gitignore");
-  const current = await readFile(path, "utf8").catch(() => "");
+  const current = (await readText(path)) ?? "";
   const lines = current.replace(/\r\n?/g, "\n").split("\n");
   const missing = GITIGNORE_BLOCK.split("\n").filter((line) => line && !lines.includes(line));
   if (!missing.length) return false;
-  await writeFile(
+  await writeManagedFile(
     path,
     `${current}${current && !current.endsWith("\n") ? "\n" : ""}${missing.join("\n")}\n`,
   );
@@ -153,7 +155,7 @@ async function updateRecipients(
   dryRun: boolean,
 ) {
   const path = join(directory, ".env.recipients");
-  const current = await readFile(path, "utf8").catch(() => undefined);
+  const current = await readText(path);
   const existing = readRecipients(current);
   const added = entries.filter((entry): entry is string =>
     Boolean(entry && !existing.includes(entry)),
@@ -168,7 +170,7 @@ async function updateRecipients(
   if (!added.length && current !== undefined)
     return { path, recipients: existing, added, changed: false };
   const body = `${current ?? RECIPIENTS_HEADER}${current && !current.endsWith("\n") ? "\n" : ""}${added.join("\n")}${added.length ? "\n" : ""}`;
-  if (!dryRun) await writeFile(path, body);
+  if (!dryRun) await writeManagedFile(path, body);
   return { path, recipients: [...existing, ...added], added, changed: true };
 }
 
@@ -344,14 +346,11 @@ export async function setValue({
   parseEnv(current); // Reject duplicates instead of silently keeping the first value.
   const text = setEnvLine(current, name, value);
   const examplePath = join(root, ".env.example");
-  const example = await readFile(examplePath, "utf8").catch(() => EXAMPLE);
+  const example = (await readText(examplePath)) ?? EXAMPLE;
   const exampleText = setEnvLine(example, name, "");
   if (!dryRun) {
-    if (!(await exists(join(root, ".env"))))
-      await writeFile(join(root, ".env"), "", { mode: 0o600 });
-    await writeFile(join(root, ".env"), text, { mode: 0o600 });
-    await chmod(join(root, ".env"), 0o600);
-    if (exampleText !== example) await writeFile(examplePath, exampleText);
+    await writeManagedFile(join(root, ".env"), text);
+    if (exampleText !== example) await writeManagedFile(examplePath, exampleText);
   }
   return {
     directory: root,
@@ -374,12 +373,12 @@ export async function unsetValue({
   const current = (await readEnvFile(root)) ?? "";
   const removed = parseEnv(current).has(name);
   const declaredRemoved = (manifest.secrets ?? []).includes(name);
+  const examplePath = join(root, ".env.example");
+  const example = await readText(examplePath);
   if (!dryRun) {
-    if (removed) await writeFile(join(root, ".env"), removeEnvLine(current, name), { mode: 0o600 });
-    const examplePath = join(root, ".env.example");
-    const example = await readFile(examplePath, "utf8").catch(() => undefined);
+    if (removed) await writeManagedFile(join(root, ".env"), removeEnvLine(current, name));
     if (example !== undefined) {
-      await writeFile(examplePath, removeEnvLine(example, name));
+      await writeManagedFile(examplePath, removeEnvLine(example, name));
     }
     if (declaredRemoved) await removeSecret({ directory: root, name });
   }

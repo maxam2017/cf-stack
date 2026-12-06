@@ -10,6 +10,7 @@ import {
   readSealedValues,
   scanBuilt,
   sealedEnvExists,
+  credentialFreeEnvironment,
 } from "./env.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -96,15 +97,7 @@ const runtimeEnv = {
   TF_VAR_cloudflare_account_id: env.CLOUDFLARE_ACCOUNT_ID,
   CF_STACK_DEPLOY: "1",
 };
-const buildEnv = { ...runtimeEnv };
-for (const key of [
-  "CLOUDFLARE_API_TOKEN",
-  "AWS_ACCESS_KEY_ID",
-  "AWS_SECRET_ACCESS_KEY",
-  "CF_STACK_WORKER_SECRETS",
-  "CF_STACK_AGE_KEY",
-])
-  delete buildEnv[key];
+const buildEnv = credentialFreeEnvironment(runtimeEnv);
 delete runtimeEnv.CF_STACK_AGE_KEY;
 delete runtimeEnv.CF_STACK_WORKER_SECRETS;
 // Vite reads VITE_* from the process environment at build time; these are public by definition.

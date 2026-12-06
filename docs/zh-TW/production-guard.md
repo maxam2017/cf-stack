@@ -73,6 +73,8 @@ Setup 只有在 Contents 存取確認沒有分支，且沒有使用中的 main �
 5. 重跑 setup 修改憑證。不要自動覆寫自訂檔案，或順便提交無關的應用程式變更。
 
 Guard 工作流程與腳本是有版本的協定，必須符合範本。
+這也包含 checkout Action 的完整 commit SHA。舊 tag 型式的 guard 必須先依上方流程
+升級，才能輪替憑證；setup 不會自動改寫遠端工作流程或接受未固定版本的替代協定。
 CLI 解析 YAML，因此註解及排版不影響檢查；額外的權限、environment、
 job、不同 checkout 來源或更動 holding 邏輯都會被拒絕。
 Deploy 可保留自訂步驟，但必須保留 production environment 與共用 concurrency。

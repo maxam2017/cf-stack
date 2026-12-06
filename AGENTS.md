@@ -18,3 +18,9 @@ static documentation site. Review README.md and docs/agents.md.
   compiled output, not source. Runtime tests and scripts import from `dist/`.
 - Generated projects copy compiled standalone manifest/env modules. Never copy
   source files or introduce an import back into the CLI.
+- Managed env/identity writes must use the standalone module's atomic/no-follow
+  helpers; `--force` must not bypass link/non-regular-file rejection.
+- Subprocesses must not inherit cloud credentials implicitly. Pass only the
+  intended transport credentials explicitly; never relax the production guard.
+- External Actions must be SHA-pinned. Security scans must include `.mts`
+  normalization, redact findings and fail closed on scanner errors.

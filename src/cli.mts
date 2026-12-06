@@ -3,7 +3,6 @@
  * prompts and progress belong on stderr so agents can parse JSON reliably.
  */
 import { parseArgs } from "node:util";
-import { readFile, writeFile } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { createProject, addResource, addSecret, loadProject } from "./project.mjs";
 import { readJson } from "./files.mjs";
@@ -389,14 +388,14 @@ export async function main(args: string[], io: CLIIO = {}) {
         !values.binding && !values.name && !values.schedule,
         "add secret does not accept --binding, --name, or --schedule",
       );
+      const { setEnvLine, readText, writeManagedFile } = await import("./envfile.mjs");
+      const example = join(directory, ".env.example");
+      const current = await readText(example);
       const data = await addSecret({ directory, name: positionals[2], dryRun });
       if (!dryRun) {
-        const example = join(directory, ".env.example");
-        const current = await readFile(example, "utf8").catch(() => undefined);
         if (current !== undefined) {
-          const { setEnvLine } = await import("./envfile.mjs");
           const updated = setEnvLine(current, positionals[2], "");
-          if (updated !== current) await writeFile(example, updated);
+          if (updated !== current) await writeManagedFile(example, updated);
         }
       }
       emit(data, [

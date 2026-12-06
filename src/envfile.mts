@@ -2,9 +2,20 @@
 // Values are never logged, returned in reports or included in error messages.
 import { spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { chmod, lstat, mkdir, readFile, readdir, rename, writeFile } from "node:fs/promises";
+import {
+  lstat,
+  mkdir,
+  readFile,
+  readdir,
+  rename,
+  open,
+  link,
+  unlink,
+  realpath,
+} from "node:fs/promises";
+import { constants } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 // Loaded on demand: reporting and parsing work even before `npm install`, and
@@ -39,6 +50,29 @@ const SERVER_NAME = /^[A-Z][A-Z0-9_]{0,62}$/;
 const PUBLIC_PREFIX = "VITE_";
 const MIN_LEAK_LENGTH = 8;
 
+/** Shared with the CLI runner and generated deploy scripts; overrides are opt-in. */
+export function credentialFreeEnvironment(
+  source: NodeJS.ProcessEnv = process.env,
+): NodeJS.ProcessEnv {
+  const env = { ...source };
+  for (const name of [
+    "CF_STACK_BOOTSTRAP_TOKEN",
+    "CLOUDFLARE_API_TOKEN",
+    "CLOUDFLARE_API_KEY",
+    "CF_STACK_AGE_KEY",
+    "CF_STACK_AGE_KEY_FILE",
+    "AGE_KEY",
+    "AWS_ACCESS_KEY_ID",
+    "AWS_SECRET_ACCESS_KEY",
+    "AWS_SESSION_TOKEN",
+    "R2_ACCESS_KEY_ID",
+    "R2_SECRET_ACCESS_KEY",
+    "CF_STACK_WORKER_SECRETS",
+  ])
+    delete env[name];
+  return env;
+}
+
 export const isPublicName = (name: string) => name.startsWith(PUBLIC_PREFIX);
 export const isValidName = (name: string) => NAME.test(name);
 export const isServerName = (name: string) => SERVER_NAME.test(name) && !isPublicName(name);
@@ -53,17 +87,67 @@ export const projectPaths = (root: string) => {
 export async function fileExists(path: string) {
   try {
     const info = await lstat(path);
-    if (info.isSymbolicLink()) throw new EnvError("UNSAFE_PATH", `Refusing symlink: ${path}`);
-    return info.isFile();
+    if (!info.isFile() || info.isSymbolicLink() || info.nlink !== 1)
+      throw new EnvError("UNSAFE_PATH", "Managed files must be regular files with a single link.");
+    if ((await lstat(dirname(resolve(path)))).isSymbolicLink())
+      throw new EnvError("UNSAFE_PATH", "Refusing a linked managed-file directory.");
+    return true;
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
     throw error;
   }
 }
 
-async function readText(path: string) {
+export async function readText(path: string) {
   if (!(await fileExists(path))) return undefined;
-  return readFile(path, "utf8");
+  // Validate the opened inode too: a prior lstat alone is vulnerable to replacement.
+  const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  try {
+    const info = await file.stat();
+    if (!info.isFile() || info.nlink !== 1)
+      throw new EnvError("UNSAFE_PATH", "Refusing a non-regular or linked managed file.");
+    return await file.readFile("utf8");
+  } finally {
+    await file.close();
+  }
+}
+
+/**
+ * Never truncate/chmod a destination path: it could have become a link.
+ * Write a private, exclusive temporary inode and atomically replace the entry.
+ * Directory replacement by another process with the same OS authority is not
+ * sandboxed by Node's path APIs; run only in trusted, non-concurrently-edited dirs.
+ */
+export async function writeManagedFile(
+  path: string,
+  content: string | Uint8Array,
+  { overwrite = true, mode = 0o600 }: { overwrite?: boolean; mode?: number } = {},
+) {
+  const parentPath = dirname(resolve(path));
+  const parentInfo = await lstat(parentPath);
+  if (parentInfo.isSymbolicLink() || !parentInfo.isDirectory())
+    throw new EnvError("UNSAFE_PATH", "Refusing a linked managed-file directory.");
+  const parent = await realpath(parentPath);
+  const destination = join(parent, basename(path));
+  await fileExists(destination); // Reject unsafe entries, including dangling links.
+  // Keep .env temporaries under .env.* so interrupted writes remain gitignored.
+  const temp = join(parent, `${basename(path)}.${randomBytes(16).toString("hex")}.tmp`);
+  const file = await open(
+    temp,
+    constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW,
+    mode,
+  );
+  try {
+    await file.writeFile(content);
+    await file.sync();
+    await file.close();
+    await fileExists(destination);
+    if (overwrite) await rename(temp, destination);
+    else await link(temp, destination); // Atomic no-clobber publication for new files.
+  } finally {
+    await file.close().catch(() => {});
+    await unlink(temp).catch(() => {});
+  }
 }
 
 function findClosing(body: string, quote: string) {
@@ -228,7 +312,8 @@ export async function readIdentity() {
 }
 
 export async function generateIdentityFile({ path = identityPath(), force = false } = {}) {
-  if (!force && (await fileExists(path))) {
+  const exists = await fileExists(path);
+  if (!force && exists) {
     throw new EnvError(
       "KEY_EXISTS",
       `An age identity already exists at ${path}. Reusing it protects existing .env.age files; back it up instead of replacing it.`,
@@ -238,10 +323,7 @@ export async function generateIdentityFile({ path = identityPath(), force = fals
   const identity = await age.generateIdentity();
   const recipient = await age.identityToRecipient(identity);
   await mkdir(dirname(path), { recursive: true, mode: 0o700 });
-  const temp = `${path}.${randomBytes(4).toString("hex")}.tmp`;
-  await writeFile(temp, `${identity}\n`, { mode: 0o600, flag: "wx" });
-  await rename(temp, path);
-  await chmod(path, 0o600);
+  await writeManagedFile(path, `${identity}\n`, { overwrite: force });
   return { path, recipient };
 }
 
@@ -275,6 +357,8 @@ export async function sealEnv({
   allowPublic?: boolean;
 }) {
   const paths = projectPaths(root);
+  await fileExists(paths.sealed);
+  await fileExists(paths.meta);
   if (!allowPublic && (await readProjectVisibility(root)) === "public") {
     throw new EnvError(
       "PUBLIC_REPOSITORY",
@@ -307,9 +391,9 @@ export async function sealEnv({
   const encrypter = new age.Encrypter();
   for (const recipient of recipients) encrypter.addRecipient(recipient);
   const armored = age.armor.encode(await encrypter.encrypt(plain));
-  await writeFile(paths.sealed, `${armored}\n`);
+  await writeManagedFile(paths.sealed, `${armored}\n`);
   const meta = { version: 1, sealedAt: new Date().toISOString(), recipientsHash: hash, keys };
-  await writeFile(paths.meta, `${JSON.stringify(meta, null, 2)}\n`);
+  await writeManagedFile(paths.meta, `${JSON.stringify(meta, null, 2)}\n`);
   return { dryRun: false, keys, recipients: recipients.length, recipientsHash: hash };
 }
 
@@ -339,7 +423,8 @@ export async function unsealEnv({
   dryRun?: boolean;
 }) {
   const paths = projectPaths(root);
-  if (!force && (await fileExists(paths.plain))) {
+  const exists = await fileExists(paths.plain);
+  if (!force && exists) {
     throw new EnvError(
       "ENV_EXISTS",
       "A .env file already exists. Move it aside, or pass --force to replace it.",
@@ -355,8 +440,7 @@ export async function unsealEnv({
   const text = await unsealToText(paths.sealed, identities);
   const keys = [...parseEnv(text).keys()];
   if (dryRun) return { dryRun: true, keys };
-  await writeFile(paths.plain, text, { mode: 0o600 });
-  await chmod(paths.plain, 0o600);
+  await writeManagedFile(paths.plain, text, { overwrite: force });
   return { dryRun: false, keys };
 }
 
@@ -405,6 +489,7 @@ export async function readProjectVisibility(
 
 function gitTracked(root: string, file: string) {
   const result = spawnSync("git", ["ls-files", "--error-unmatch", "--", file], {
+    env: credentialFreeEnvironment(),
     cwd: resolve(root),
     encoding: "utf8",
     stdio: ["ignore", "pipe", "ignore"],
