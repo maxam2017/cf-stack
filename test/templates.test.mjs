@@ -90,7 +90,17 @@ for (const template of ["worker", "web-app"]) {
     const userFile = join(root, template === "web-app" ? "workers/app.ts" : "src/index.ts");
     await writeFile(userFile, "// user-owned server\n");
     await addResource({ directory: root, type: "kv", binding: "CACHE" });
+    const doResult = await addResource({ directory: root, type: "do", binding: "COUNTERS" });
+    assert.deepEqual(doResult.resource, { type: "do", className: "Counters" });
     assert.equal(await readFile(userFile, "utf8"), "// user-owned server\n");
+    assert.match(
+      await readFile(join(root, "src/env.d.ts"), "utf8"),
+      /COUNTERS: DurableObjectNamespace/,
+    );
+    assert.match(
+      await readFile(join(root, "cloudflare.config.ts"), "utf8"),
+      /bindings\.durableObject/,
+    );
   });
 }
 

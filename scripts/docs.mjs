@@ -13,22 +13,24 @@ const base = process.env.DOCS_BASE ?? "/cf-stack/";
 if (!/^\/[a-zA-Z0-9/_-]*\/$/.test(base) && base !== "/")
   throw new Error("DOCS_BASE must be an absolute path ending with /");
 const pages = [
-  ["index", "Overview"],
-  ["getting-started", "Quick start"],
-  ["tutorial", "End-to-end tutorial"],
-  ["templates", "Templates"],
-  ["cli", "CLI reference"],
-  ["environment", "Environment & secrets"],
-  ["agents", "For agents"],
-  ["resources", "Resources & migrations"],
-  ["setup", "Cloud setup"],
-  ["production-guard", "Production coordination"],
-  ["state", "Terraform state"],
-  ["destructive-changes", "Destructive changes"],
-  ["troubleshooting", "Troubleshooting"],
-  ["security", "Security & costs"],
-  ["release", "Release checklist"],
+  ["index", "Overview", "start"],
+  ["getting-started", "Quick start", "start"],
+  ["tutorial", "End-to-end tutorial", "tutorials"],
+  ["cache-api", "Cache API tutorials", "tutorials"],
+  ["templates", "Templates", "reference"],
+  ["cli", "CLI reference", "reference"],
+  ["environment", "Environment & secrets", "reference"],
+  ["agents", "For agents", "reference"],
+  ["resources", "Resources & migrations", "reference"],
+  ["setup", "Cloud setup", "operations"],
+  ["production-guard", "Production coordination", "operations"],
+  ["state", "Terraform state", "operations"],
+  ["destructive-changes", "Destructive changes", "operations"],
+  ["troubleshooting", "Troubleshooting", "operations"],
+  ["security", "Security & costs", "operations"],
+  ["release", "Release checklist", "operations"],
 ];
+const sectionIds = ["start", "tutorials", "reference", "operations"];
 const locales = [
   {
     lang: "en",
@@ -38,6 +40,7 @@ const locales = [
     description:
       "Documentation for cf-stack, a CLI for creating TypeScript Cloudflare Workers projects with Terraform and GitHub Actions.",
     navigation: "Documentation",
+    sections: ["Start here", "Tutorials", "Reference", "Operations"],
     versionLabel: "Documentation",
     managerLabel: "Package manager",
     copy: "Copy",
@@ -55,6 +58,7 @@ const locales = [
       "概覽",
       "快速開始",
       "完整教學",
+      "Cache API 教學",
       "專案範本",
       "CLI 參考",
       "環境變數與 secrets",
@@ -71,6 +75,7 @@ const locales = [
     description:
       "cf-stack 使用文件：透過 CLI 建立 TypeScript Cloudflare Workers 專案，使用 Terraform 管理資源並以 GitHub Actions 部署。",
     navigation: "文件導覽",
+    sections: ["快速開始", "教學", "參考資料", "維運"],
     versionLabel: "使用文件",
     managerLabel: "套件管理工具",
     copy: "複製",
@@ -81,8 +86,19 @@ const locales = [
     footer: (version) => `cf-stack ${version} 使用文件。`,
   },
 ];
-const md = new MarkdownIt({ html: false, linkify: true });
+const md = new MarkdownIt({ html: true, linkify: true });
 const escape = (text) => md.utils.escapeHtml(text);
+md.renderer.rules.html_block = (tokens, index) => {
+  const content = tokens[index].content;
+  if (/^<\/details>$/.test(content)) return "</details>\n";
+  const details = content.match(/^<details>\n(?:<summary>([^<]*)<\/summary>\n)?$/);
+  if (details)
+    return `<details>\n${details[1] === undefined ? "" : `<summary>${escape(details[1])}</summary>\n`}`;
+  const summary = content.match(/^<summary>([^<]*)<\/summary>\n?$/);
+  if (summary) return `<summary>${escape(summary[1])}</summary>\n`;
+  return escape(content);
+};
+md.renderer.rules.html_inline = (tokens, index) => escape(tokens[index].content);
 md.renderer.rules.heading_close = (tokens, index, options, env, renderer) => {
   const anchor = tokens[index].meta?.anchor;
   return (
@@ -176,11 +192,18 @@ for (const { versionPrefix, pageVersion, contentRoot, archived } of builds) {
       const content = md.renderer
         .render(tokens, md.options, env)
         .replaceAll(/href="([^"]+)\.md(#[^"]*)?"/g, 'href="$1.html$2"');
-      const nav = pageEntries
-        .map(
-          ([index, [id]]) =>
-            `<a href="${pageBase}${id === "index" ? "" : `${id}.html`}"${id === slug ? ' aria-current="page"' : ""}>${escape(locale.titles[index])}</a>`,
-        )
+      const nav = sectionIds
+        .map((section, sectionIndex) => {
+          const links = pageEntries
+            .filter(([, page]) => page[2] === section)
+            .map(
+              ([index, [id]]) =>
+                `<a href="${pageBase}${id === "index" ? "" : `${id}.html`}"${id === slug ? ' aria-current="page"' : ""}>${escape(locale.titles[index])}</a>`,
+            );
+          return links.length
+            ? `<section class="nav-section"><h2>${escape(locale.sections[sectionIndex])}</h2><div>${links.join("")}</div></section>`
+            : "";
+        })
         .join("");
       const languages = locales
         .map(

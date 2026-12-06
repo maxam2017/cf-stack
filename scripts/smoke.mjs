@@ -85,9 +85,14 @@ async function smokeTemplate(template) {
     name: `smoke-${template}`,
     directory: root,
     template,
-    resources: ["kv:CACHE", "d1:DB", "r2:FILES"],
+    resources: ["kv:CACHE", "d1:DB", "r2:FILES", "do:COUNTERS"],
     crons: ["*/5 * * * *"],
   });
+  const entrypoint = join(root, template === "web-app" ? "workers/app.ts" : "src/index.ts");
+  await writeFile(
+    entrypoint,
+    `${await readFile(entrypoint, "utf8")}\nexport class Counters {\n  async fetch() { return new Response("ok"); }\n}\n`,
+  );
   run("npm", ["install"]);
   run("npm", ["run", "check"]);
   run("terraform", ["-chdir=terraform", "fmt", "-check"]);
@@ -202,18 +207,20 @@ export async function loader({ context }: Route.LoaderArgs) {
   await mkdir(join(root, ".cf-stack"), { recursive: true });
   const manifest = JSON.parse(await readFile(join(root, "resources.json"), "utf8"));
   const output = Object.fromEntries(
-    Object.entries(manifest.resources).map(([binding, resource]) => [
-      binding,
-      {
-        ...resource,
-        id:
-          resource.type === "d1"
-            ? created.projectId
-            : resource.type === "kv"
-              ? created.projectId.replaceAll("-", "")
-              : resource.name,
-      },
-    ]),
+    Object.entries(manifest.resources)
+      .filter(([, resource]) => resource.type !== "do")
+      .map(([binding, resource]) => [
+        binding,
+        {
+          ...resource,
+          id:
+            resource.type === "d1"
+              ? created.projectId
+              : resource.type === "kv"
+                ? created.projectId.replaceAll("-", "")
+                : resource.name,
+        },
+      ]),
   );
   await writeFile(join(root, ".cf-stack/bindings.json"), JSON.stringify(output));
   run("npm", ["run", "build"], { CF_STACK_DEPLOY: "1", GITHUB_SHA: "fixture-revision" });

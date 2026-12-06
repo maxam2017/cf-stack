@@ -57,6 +57,7 @@ export const options = {
   resource: { type: "string", multiple: true },
   schedule: { type: "string", multiple: true },
   binding: { type: "string" },
+  "class-name": { type: "string" },
   name: { type: "string" },
   account: { type: "string" },
   repo: { type: "string" },
@@ -104,8 +105,8 @@ export const COMMANDS = {
     flags: ["account", "repo", "deploy"],
   },
   add: {
-    description: "Add kv, d1, r2, cron, or secret to local files only.",
-    flags: ["binding", "name", "schedule"],
+    description: "Add kv, d1, r2, do, cron, or secret to local files only.",
+    flags: ["binding", "class-name", "name", "schedule"],
   },
   env: {
     description:
@@ -148,10 +149,11 @@ const help = `cf-stack — Terraform + Cloudflare Workers + GitHub Actions
 
 cf-stack create [name] [--directory path] [--visibility private|public]
                 [--template worker|web-app]
-                [--resource kv:CACHE --resource d1:DB --resource r2:FILES]
+                [--resource kv:CACHE --resource d1:DB --resource r2:FILES --resource do:COUNTERS]
                 [--schedule "*/5 * * * *"] [--install] [--setup --account id --repo owner/name]
 cf-stack setup  [--directory path] --account id --repo owner/name [--yes] [--deploy]
 cf-stack add    kv|d1|r2 --binding NAME [--name resource-name] [--directory path]
+cf-stack add    do --binding NAME [--class-name ClassName] [--directory path]
 cf-stack add    cron --schedule "*/5 * * * *" [--directory path]
 cf-stack add    secret NAME [--directory path]
 cf-stack env    init [--recipient age1...] [--allow-public] [--directory path]
@@ -472,17 +474,17 @@ async function addCommand({
 }: RunContext) {
   requireValue(
     positionals.length === 2 || (positionals[1] === "secret" && positionals.length === 3),
-    "Usage: cf-stack add kv|d1|r2|cron|secret",
+    "Usage: cf-stack add kv|d1|r2|do|cron|secret",
   );
   const type = positionals[1];
   requireValue(
-    ["kv", "d1", "r2", "cron", "secret"].includes(type),
-    "Resource type must be kv, d1, r2, cron, or secret",
+    ["kv", "d1", "r2", "do", "cron", "secret"].includes(type),
+    "Resource type must be kv, d1, r2, do, cron, or secret",
   );
   if (type === "secret") {
     requireValue(
-      !values.binding && !values.name && !values.schedule,
-      "add secret does not accept --binding, --name, or --schedule",
+      !values.binding && !values.name && !values.schedule && !values["class-name"],
+      "add secret does not accept resource options",
     );
     const { setEnvLine, readText, writeManagedFile } = await import("./envfile.mjs");
     const example = join(directory, ".env.example");
@@ -524,11 +526,29 @@ async function addCommand({
       schedule ??= await ask("text", { message: "Cron schedule?", placeholder: "*/5 * * * *" });
   }
   if (type !== "cron") requireValue(!values.schedule, "--schedule is only valid for add cron");
+  if (type !== "do") requireValue(!values["class-name"], "--class-name is only valid for add do");
   if (type === "cron")
-    requireValue(!values.binding && !values.name, "add cron does not accept --binding or --name");
-  emit(await addResource({ directory, type, binding, name: values.name, cron: schedule, dryRun }), [
+    requireValue(
+      !values.binding && !values.name && !values["class-name"],
+      "add cron does not accept resource options",
+    );
+  const result = await addResource({
+    directory,
+    type,
+    binding,
+    name: values.name,
+    className: values["class-name"],
+    cron: schedule,
+    dryRun,
+  });
+  emit(result, [
     "Review git diff",
     "npm run check",
+    ...(type === "do"
+      ? [
+          `Export ${result.resource?.type === "do" ? result.resource.className : "the DO class"} from your Worker entrypoint before deploying.`,
+        ]
+      : []),
     "If service permissions changed: cf-stack setup --dry-run",
     "Commit and push main when authorized",
   ]);
@@ -584,6 +604,7 @@ async function createCommand({
           { value: "kv", label: "KV" },
           { value: "d1", label: "D1" },
           { value: "r2", label: "R2 (application data)" },
+          { value: "do", label: "Durable Objects (SQLite)" },
           { value: "cron", label: "Cron" },
         ],
       });

@@ -1,4 +1,4 @@
-import { mkdtemp, rm, readFile, access, readdir } from "node:fs/promises";
+import { mkdtemp, rm, readFile, writeFile, access, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
@@ -53,6 +53,27 @@ async function verifyTemplate(bin, template) {
     ]),
   );
   assert.equal(added.ok, true);
+  const addedDo = JSON.parse(
+    run(bin, [
+      "add",
+      "do",
+      "--binding",
+      "RATE_LIMITER",
+      "--class-name",
+      "RateLimiter",
+      "--directory",
+      project,
+      "--non-interactive",
+      "--json",
+    ]),
+  );
+  assert.equal(addedDo.ok, true);
+  assert.deepEqual(addedDo.data.resource, { type: "do", className: "RateLimiter" });
+  const entrypoint = join(project, template === "web-app" ? "workers/app.ts" : "src/index.ts");
+  await writeFile(
+    entrypoint,
+    `${await readFile(entrypoint, "utf8")}\nexport class RateLimiter {\n  async fetch() { return new Response("ok"); }\n}\n`,
+  );
   const preview = JSON.parse(
     run(bin, [
       "setup",
@@ -88,6 +109,7 @@ async function verifyTemplate(bin, template) {
   const config = await readFile(join(project, "cloudflare.config.ts"), "utf8");
   assert.match(config, /CF_STACK_DEPLOY/);
   assert.match(config, /bindings\.secret\(\)/);
+  assert.match(config, /bindings\.durableObject/);
   assert.match(await readFile(join(project, ".github/workflows/deploy.yml"), "utf8"), /queue: max/);
   assert.doesNotMatch(
     await readFile(join(project, "README.md"), "utf8"),

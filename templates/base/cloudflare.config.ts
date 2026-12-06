@@ -1,5 +1,5 @@
 import { readFileSync, existsSync } from "node:fs";
-import { bindings, defineConfig, triggers } from "cf/config";
+import { bindings, defineConfig, exports as cfExports, triggers } from "cf/config";
 import { localId } from "./scripts/local-id.mjs";
 import { usesAssets } from "./scripts/manifest.mjs";
 
@@ -15,6 +15,7 @@ const env: Record<
   | ReturnType<typeof bindings.kv>
   | ReturnType<typeof bindings.d1>
   | ReturnType<typeof bindings.r2>
+  | ReturnType<typeof bindings.durableObject>
   | ReturnType<typeof bindings.secret>
   | ReturnType<typeof bindings.assets>
 > = {
@@ -24,8 +25,16 @@ const env: Record<
 if (usesAssets(manifest.project.template)) env.ASSETS = bindings.assets();
 
 for (const [binding, value] of Object.entries(manifest.resources)) {
-  const resource = value as { type: "kv" | "d1" | "r2"; name: string };
+  const resource = value as
+    { type: "kv" | "d1" | "r2"; name: string } | { type: "do"; className: string };
   const output = deployed[binding];
+  if (resource.type === "do") {
+    env[binding] = bindings.durableObject({
+      worker: manifest.project.name,
+      exportName: resource.className,
+    });
+    continue;
+  }
   if (
     process.env.CF_STACK_DEPLOY === "1" &&
     (!output || output.type !== resource.type || output.name !== resource.name || !output.id)
@@ -51,6 +60,14 @@ for (const name of new Set([
 }
 
 const webApp = manifest.project.template === "web-app";
+const durableObjectExports = Object.fromEntries(
+  Object.values(manifest.resources as Record<string, { type: string; className?: string }>)
+    .filter(
+      (resource): resource is { type: "do"; className: string } =>
+        resource.type === "do" && typeof resource.className === "string",
+    )
+    .map((resource) => [resource.className, cfExports.durableObject({ storage: "sqlite" })]),
+);
 
 export default defineConfig({
   worker: {
@@ -60,6 +77,7 @@ export default defineConfig({
     workersDev: true,
     previewUrls: false,
     env,
+    ...(Object.keys(durableObjectExports).length ? { exports: durableObjectExports } : {}),
     ...(usesAssets(manifest.project.template)
       ? {
           assets: {

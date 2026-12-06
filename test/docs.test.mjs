@@ -19,6 +19,11 @@ test("docs build includes both languages, versioned links and package manager ex
   assert.match(index, /<script src="\/cf-stack\/docs\.js" defer><\/script>/);
   assert.doesNotMatch(index, /<script>/);
   assert.match(index, /aria-label="Documentation"/);
+  assert.match(index, /<h2>Tutorials<\/h2>/);
+  assert.match(index, /Cache API tutorials/);
+  const cacheTutorial = await readFile("docs/dist/cache-api.html", "utf8");
+  assert.match(cacheTutorial, /<details>/);
+  assert.match(cacheTutorial, /<summary>Use a direct command instead<\/summary>/);
   const links = [...index.matchAll(/href="([^"]+)"/g)].map((match) => match[1]);
   for (const link of links) {
     if (/^https?:/.test(link) || link.startsWith("#")) continue;
@@ -28,6 +33,7 @@ test("docs build includes both languages, versioned links and package manager ex
   await access(join("docs/dist", `v${pkg.version}/agents.html`));
   const archived = await readFile("docs/dist/v0.1.0/cli.html", "utf8");
   assert.match(archived, /Documentation · v0\.1\.0/);
+  assert.doesNotMatch(archived, /<h2>Tutorials<\/h2>/);
   assert.doesNotMatch(archived, /--template|v0\.2\.0|templates\.html/);
   await access("docs/dist/v0.1.0/zh-TW/cli.html");
   const previous = await readFile("docs/dist/v0.2.0/templates.html", "utf8");
