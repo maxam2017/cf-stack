@@ -20,6 +20,7 @@ import { initEnv, setValue, unsetValue } from "../dist/env-commands.mjs";
 import { generateIdentityFile, sealEnv, unsealEnv, writeManagedFile } from "../dist/envfile.mjs";
 import { run } from "../dist/process.mjs";
 import { checkSecurityPolicy } from "../scripts/security-policy.mjs";
+import { extractReleaseNotes } from "../scripts/release-notes.mjs";
 import { main } from "../dist/cli.mjs";
 
 async function fixture(t) {
@@ -198,10 +199,21 @@ test("release policy rejects mutable actions, shell interpolation and missing se
     original.replace("--provenance", ""),
     original.replace("needs: security", "needs: other"),
     original.replace("npm ci", "echo ${{ github.event.pull_request.title }}"),
+    original.replace("contents: write", "contents: read"),
+    original.replace("gh release create", "echo skipped"),
   ]) {
     await writeFile(path, mutated);
     await assert.rejects(checkSecurityPolicy(base));
   }
+});
+
+test("release notes come from the current version section", async () => {
+  const pkg = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
+  const source = await readFile(new URL("../docs/release.md", import.meta.url), "utf8");
+  const notes = extractReleaseNotes(source, pkg.version);
+  assert.match(notes, /Breaking:/);
+  assert.throws(() => extractReleaseNotes(source, "0.0.0-missing"), /Missing/);
+  assert.throws(() => extractReleaseNotes("## 1.0.0\n## 2.0.0\n", "1.0.0"), /no release notes/);
 });
 
 test("generated standalone env commands reject linked seal and forced-unseal destinations", async (t) => {

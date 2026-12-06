@@ -136,7 +136,9 @@ Confirm ownership/availability of `cf-stack`; a registry 404 does not reserve a
 name. Publishing runs from the **Publish** workflow, never from a pull request
 or local test. Trigger it manually or push a matching `v<version>` tag. The
 workflow verifies that a tag matches `package.json`, tests the packed tarball,
-and skips versions the registry already has.
+and skips versions the registry already has. For version tags it also creates a
+GitHub Release from the matching section of this file; an existing Release is
+left unchanged.
 
 Publishing uses npm Trusted Publishing (OIDC), not an `NPM_TOKEN` secret.
 The workflow installs npm 12.2.3 and requests `id-token: write`.

@@ -123,6 +123,7 @@ Cron、遠端 D1 遷移、多用戶端後端鎖定競爭，
 可手動觸發或 push 相符的 `v<version>` tag。
 工作流程會驗證 tag 與 `package.json` 一致、測試 tarball，
 並跳過 registry 已有的版本。
+版本 tag 也會依本文件對應章節建立 GitHub Release；已存在的 Release 不會被覆寫。
 
 發佈使用 npm Trusted Publishing（OIDC），不使用 `NPM_TOKEN` secret。
 工作流程安裝 npm 12.2.3 並要求 `id-token: write`。

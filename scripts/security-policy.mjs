@@ -42,7 +42,15 @@ export async function checkSecurityPolicy(base = root) {
   assert.doesNotMatch(publish, /NPM_CONFIG_PROVENANCE:\s*["']?false/);
   const workflow = parseDocument(publish).toJS();
   assert.equal(workflow.jobs.publish.needs, "security");
+  assert.equal(workflow.jobs.publish.permissions.contents, "write");
+  assert.equal(workflow.jobs.publish.permissions["id-token"], "write");
   assert.equal(workflow.jobs.security.uses, "./.github/workflows/security.yml");
+  const release = workflow.jobs.publish.steps.find((step) => step.name === "Create GitHub Release");
+  assert.ok(release, "publish must create a GitHub Release");
+  assert.equal(release.if, "github.ref_type == 'tag'");
+  assert.equal(release.env.GH_TOKEN, "${{ github.token }}");
+  assert.match(release.run, /gh release create/);
+  assert.match(release.run, /--notes-file/);
   const security = parseDocument(
     await readFile(join(base, ".github/workflows/security.yml"), "utf8"),
   ).toJS();
