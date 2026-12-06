@@ -3,16 +3,16 @@
  * module to `any` makes TypeScript report an unused @ts-expect-error directive.
  * Never execute this file: several calls deliberately violate public contracts.
  */
-import { createManifest, withResource } from "../../typed/manifest.mjs";
-import { createProject } from "../../typed/project.mjs";
-import { main } from "../../typed/cli.mjs";
-import { setValue } from "../../typed/env-commands.mjs";
-import { parseEnv, sealEnv } from "../../typed/envfile.mjs";
-import { setupProject } from "../../typed/setup.mjs";
-import { withProductionLease } from "../../typed/production-lease.mjs";
-import { verifyR2 } from "../../typed/r2.mjs";
-import { run, parseResponse } from "../../typed/process.mjs";
-import type { SetupJournal } from "../../typed/contracts.mjs";
+import { createManifest, withResource } from "../../src/manifest.mjs";
+import { createProject } from "../../src/project.mjs";
+import { main } from "../../src/cli.mjs";
+import { setValue } from "../../src/env-commands.mjs";
+import { parseEnv, sealEnv } from "../../src/envfile.mjs";
+import { setupProject } from "../../src/setup.mjs";
+import { withProductionLease } from "../../src/production-lease.mjs";
+import { verifyR2 } from "../../src/r2.mjs";
+import { run, parseResponse } from "../../src/process.mjs";
+import type { SetupJournal } from "../../src/contracts.mjs";
 
 const manifest = createManifest("typed-example");
 withResource(manifest, "d1", "DB");

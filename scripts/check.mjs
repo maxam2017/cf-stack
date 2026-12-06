@@ -16,8 +16,7 @@ async function check(path) {
     }
   }
 }
-for (const dir of ["bin", "src", "dist", "scripts", "templates", "test"])
-  await check(join(root, dir));
+for (const dir of ["bin", "dist", "scripts", "templates", "test"]) await check(join(root, dir));
 const pkg = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
 const template = JSON.parse(
   await readFile(join(root, "templates/worker/package.json.template"), "utf8"),

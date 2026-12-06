@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile, writeFile, readdir, rm, access } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { createProject, addResource, loadProject } from "../src/project.mjs";
-import { createManifest, validateManifest } from "../src/manifest.mjs";
-import { run } from "../src/process.mjs";
+import { createProject, addResource, loadProject } from "../dist/project.mjs";
+import { createManifest, validateManifest } from "../dist/manifest.mjs";
+import { run } from "../dist/process.mjs";
 
 async function fixture(t) {
   const parent = await mkdtemp(join(process.env.TMPDIR ?? tmpdir(), "cf-stack-templates-"));

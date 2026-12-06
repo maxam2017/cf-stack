@@ -4,9 +4,9 @@ import { mkdtemp, mkdir, readFile, writeFile, rm, stat, symlink } from "node:fs/
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
-import { createProject, addSecret, addResource, loadProject } from "../src/project.mjs";
-import { createManifest, withSecret } from "../src/manifest.mjs";
-import { initEnv, ciKey, keygen } from "../src/env-commands.mjs";
+import { createProject, addSecret, addResource, loadProject } from "../dist/project.mjs";
+import { createManifest, withSecret } from "../dist/manifest.mjs";
+import { initEnv, ciKey, keygen } from "../dist/env-commands.mjs";
 import {
   checkEnv,
   generateIdentityFile,
@@ -17,9 +17,9 @@ import {
   sealEnv,
   summarizeCheck,
   unsealEnv,
-} from "../src/envfile.mjs";
-import { setupPlan } from "../src/setup.mjs";
-import { run } from "../src/process.mjs";
+} from "../dist/envfile.mjs";
+import { setupPlan } from "../dist/setup.mjs";
+import { run } from "../dist/process.mjs";
 
 const repoRoot = fileURLToPath(new URL("..", import.meta.url));
 const cli = join(repoRoot, "bin/cf-stack.js");

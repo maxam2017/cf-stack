@@ -10,5 +10,5 @@ docs/dist/
 terraform.tfstate*
 *.tfplan
 crash.log
-# Compiled from typed/*.mts; npm install/ci builds these for local use.
+# Compiled from src/*.mts; npm install/ci builds these for local use.
 /dist/

@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import { readFile, mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { createManifest } from "../src/manifest.mjs";
-import { createProject } from "../src/project.mjs";
-import { validateProductionContracts } from "../src/production-lease.mjs";
-import { run } from "../src/process.mjs";
+import { createManifest } from "../dist/manifest.mjs";
+import { createProject } from "../dist/project.mjs";
+import { validateProductionContracts } from "../dist/production-lease.mjs";
+import { run } from "../dist/process.mjs";
 
 const deploy = await readFile(
   new URL("../templates/worker/.github/workflows/deploy.yml", import.meta.url),

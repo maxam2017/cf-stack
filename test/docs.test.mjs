@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile, access, readdir } from "node:fs/promises";
 import { resolve, join } from "node:path";
-import { run } from "../src/process.mjs";
+import { run } from "../dist/process.mjs";
 
 test("docs build includes both languages, versioned links and package manager examples", async () => {
   await run(process.execPath, ["scripts/docs.mjs"]);

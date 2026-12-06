@@ -113,16 +113,18 @@ npm pack --dry-run
 
 - ESLint checks JavaScript and TypeScript; Prettier owns formatting. Run
   `npm run format` before review. `npm run check` enforces both in CI.
-- All CLI implementation is strict TypeScript in `typed/*.mts`, compiled to
-  `dist/*.mjs`. Small re-exports in `src/` preserve existing runtime import paths;
-  `bin/cf-stack.js` only loads the compiled entry point. Edit the TypeScript
+- All CLI implementation is strict TypeScript in `src/*.mts`, compiled to
+  `dist/*.mjs`. There is no separate `typed/` directory or JavaScript re-export
+  layer. `bin/cf-stack.js` only loads the compiled entry point. Edit the TypeScript
   sources, not their ignored generated outputs. `npm install` /
   `npm ci`, tests, checks and packing build them automatically.
+- Runtime tests and development scripts import `dist/`; compile-only type tests
+  import `src/`. The npm package ships compiled output, not TypeScript sources.
 - Shared contracts cover manifests, CLI envelopes, setup options, journals,
   token ownership, environment reports and production leases. Compile-only
   regression tests in `test/types/` prevent accidentally weakening these contracts.
 - Generated projects receive compiled standalone manifest and environment modules,
-  never compatibility re-exports or imports back into cf-stack. Tests, development
+  never TypeScript sources or imports back into cf-stack. Tests, development
   tooling and standalone template scripts intentionally use Node JavaScript;
   application templates already use TypeScript.
 - Comments should explain intent, invariants, ownership, secret handling and

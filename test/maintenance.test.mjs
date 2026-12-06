@@ -1,30 +1,29 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { StackError, errorResult, requireValue } from "../src/errors.mjs";
-import { run, parseResponse, resultArray } from "../src/process.mjs";
+import { StackError, errorResult, requireValue } from "../dist/errors.mjs";
+import { run, parseResponse, resultArray } from "../dist/process.mjs";
 import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { createManifest, validateManifest } from "../src/manifest.mjs";
-import { createProject } from "../src/project.mjs";
+import { createManifest, validateManifest } from "../dist/manifest.mjs";
+import { createProject } from "../dist/project.mjs";
 
-test("every CLI implementation module is compiled TypeScript, not a JavaScript fallback", async () => {
-  const sources = await readdir(new URL("../typed/", import.meta.url));
-  const wrappers = await readdir(new URL("../src/", import.meta.url));
-  const implementation = sources
-    .filter((name) => name.endsWith(".mts") && !["main.mts", "contracts.mts"].includes(name))
-    .map((name) => name.replace(/\.mts$/, ".mjs"))
+test("src contains only TypeScript and every module has compiled runtime output", async () => {
+  const sources = await readdir(new URL("../src/", import.meta.url));
+  assert.ok(sources.length > 0);
+  assert.ok(
+    sources.every((name) => name.endsWith(".mts")),
+    "No JavaScript shims in src/",
+  );
+  const implementation = sources.map((name) => name.replace(/\.mts$/, ".mjs")).sort();
+  const compiled = (await readdir(new URL("../dist/", import.meta.url)))
+    .filter((name) => name.endsWith(".mjs"))
     .sort();
-  assert.deepEqual(wrappers.sort(), implementation);
-  for (const name of wrappers) {
-    const source = await readFile(new URL(`../src/${name}`, import.meta.url), "utf8");
-    assert.equal(
-      source.replace(/^\/\/.*\n/gm, "").trim(),
-      `export * from "../dist/${name}";`,
-      `${name} must not retain untyped implementation`,
-    );
+  assert.deepEqual(compiled, implementation);
+  for (const name of implementation) {
     await readFile(new URL(`../dist/${name}`, import.meta.url));
   }
+  await assert.rejects(readdir(new URL("../typed/", import.meta.url)), { code: "ENOENT" });
   const entry = await readFile(new URL("../bin/cf-stack.js", import.meta.url), "utf8");
   assert.match(entry, /import "\.\.\/dist\/main\.mjs";/);
 });

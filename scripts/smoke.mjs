@@ -5,8 +5,8 @@ import { spawn, spawnSync } from "node:child_process";
 import { createServer } from "node:net";
 import { setTimeout as delay } from "node:timers/promises";
 import assert from "node:assert/strict";
-import { createProject } from "../src/project.mjs";
-import { TEMPLATES, usesAssets } from "../src/manifest.mjs";
+import { createProject } from "../dist/project.mjs";
+import { TEMPLATES, usesAssets } from "../dist/manifest.mjs";
 
 // Real local build / Terraform validation / emulated storage. No cloud credentials.
 const workspace = await mkdtemp(join(process.env.TMPDIR ?? tmpdir(), "cf-stack-smoke-"));

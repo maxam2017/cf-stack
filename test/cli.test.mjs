@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm, readdir, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { run } from "../src/process.mjs";
-import { main } from "../src/cli.mjs";
+import { run } from "../dist/process.mjs";
+import { main } from "../dist/cli.mjs";
 
 const bin = resolve("bin/cf-stack.js");
 const cli = (args, cwd) => run(process.execPath, [bin, ...args], { cwd, allowFailure: true });

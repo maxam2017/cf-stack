@@ -136,11 +136,14 @@ try {
   assert.equal(version.data.version, installed.version);
   if (!packageSpec) {
     const packageRoot = join(install, "node_modules/cf-stack");
-    const sources = (await readdir(join(root, "typed"))).filter((name) => name.endsWith(".mts"));
+    const sources = (await readdir(join(root, "src"))).filter((name) => name.endsWith(".mts"));
     for (const source of sources) {
       await access(join(packageRoot, "dist", source.replace(/\.mts$/, ".mjs")));
     }
     await assert.rejects(access(join(install, "node_modules/typescript")), { code: "ENOENT" });
+    for (const sourceDirectory of ["src", "typed"]) {
+      await assert.rejects(access(join(packageRoot, sourceDirectory)), { code: "ENOENT" });
+    }
     console.log(
       `PASS packed TypeScript CLI: ${sources.length} compiled modules; no runtime TypeScript compiler; install scripts disabled.`,
     );

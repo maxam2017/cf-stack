@@ -3,19 +3,19 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile, writeFile, readdir, rm, symlink } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { createProject, addResource, loadProject } from "../src/project.mjs";
+import { createProject, addResource, loadProject } from "../dist/project.mjs";
 import {
   createManifest,
   validateManifest,
   withResource,
   bindingIssue,
   suggestBinding,
-} from "../src/manifest.mjs";
-import { run } from "../src/process.mjs";
+} from "../dist/manifest.mjs";
+import { run } from "../dist/process.mjs";
 import { destructiveChanges, authorizePlan } from "../templates/worker/scripts/safety.mjs";
-import { atomicJson, withLock } from "../src/files.mjs";
+import { atomicJson, withLock } from "../dist/files.mjs";
 import { hostname } from "node:os";
-import { DOCS } from "../src/errors.mjs";
+import { DOCS } from "../dist/errors.mjs";
 
 const tempRoot = process.env.TMPDIR ?? tmpdir();
 async function fixture(t) {
