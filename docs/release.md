@@ -1,5 +1,13 @@
 # Release checklist
 
+## 0.4.1
+
+- Refactors CLI routing around one command registry and named command handlers
+  without changing the structured output contract.
+- Rejects flags on environment subcommands that do not support them.
+- Separates setup planning, remote execution, shared setup contracts and
+  deployment verification without changing remote setup behavior.
+
 ## 0.4.0
 
 Breaking: the template catalog is now `worker` (Hono) and `web-app` (React
