@@ -173,4 +173,5 @@ Workflow pin changes require a separate reviewed guard upgrade as documented in
 [production coordination](production-guard.md#upgrade-an-older-generated-project).
 
 Related: [Security and costs](security.md), [Cloud setup](setup.md),
-[CLI reference](cli.md), [End-to-end tutorial](tutorial.md).
+[CLI reference](cli.md), [Deploy with encrypted secrets](tutorial.md),
+[Choose a project](projects.md).

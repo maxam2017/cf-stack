@@ -1,12 +1,16 @@
-# End-to-end tutorial
+# Deploy with encrypted secrets
 
 This walkthrough takes one project from an empty directory to a deployed Worker
 with a database, a cache, one server-only secret and one public build value. It
 also covers a teammate, a second machine, rotation and recovery.
 
 It uses the web-app template. The environment steps are the same for every
-template. Allow about 30 minutes, most of it waiting for setup and the first
-deployment. The [Quick start](getting-started.md) is the short version.
+template. Complete the [quick start](getting-started.md) first if you have not
+run a generated project locally.
+
+For a local-only first project, choose the [JSON API](worker-project.md) or
+[SSR web app](web-app-project.md). This walkthrough is the production path.
+It starts a new project rather than modifying a project from another tutorial.
 
 ## What you will build
 

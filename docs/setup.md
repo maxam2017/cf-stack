@@ -131,3 +131,9 @@ automatically deleted.
 
 If the journal is lost, setup will not blindly adopt same-named resources.
 Use the recovery guide; do not guess ownership to make an error disappear.
+
+## Next steps
+
+- Follow [deployment with encrypted secrets](tutorial.md) for a complete production walkthrough.
+- Read [production coordination](production-guard.md) before changing deployment or rotation workflows.
+- Return to [projects](projects.md) for local application examples.

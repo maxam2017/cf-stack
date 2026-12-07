@@ -19,11 +19,18 @@ test("docs build includes both languages, versioned links and package manager ex
   assert.match(index, /<script src="\/cf-stack\/docs\.js" defer><\/script>/);
   assert.doesNotMatch(index, /<script>/);
   assert.match(index, /aria-label="Documentation"/);
-  assert.match(index, /<h2>Tutorials<\/h2>/);
-  assert.match(index, /Cache API tutorials/);
+  assert.match(index, /<h2>Projects<\/h2>/);
+  assert.match(index, /<h2>Guides<\/h2>/);
+  assert.match(index, /<h2>Contributing<\/h2>/);
+  assert.match(index, /Cache HTTP responses/);
   const cacheTutorial = await readFile("docs/dist/cache-api.html", "utf8");
   assert.match(cacheTutorial, /<details>/);
   assert.match(cacheTutorial, /<summary>Use a direct command instead<\/summary>/);
+  assert.match(cacheTutorial, /<\/details>\n<p>Expected result:/);
+  assert.doesNotMatch(cacheTutorial, /&lt;\/details&gt;/);
+  const cacheTutorialZh = await readFile("docs/dist/zh-TW/cache-api.html", "utf8");
+  assert.match(cacheTutorialZh, /<\/details>\n<p>預期結果：/);
+  assert.doesNotMatch(cacheTutorialZh, /&lt;\/details&gt;/);
   const links = [...index.matchAll(/href="([^"]+)"/g)].map((match) => match[1]);
   for (const link of links) {
     if (/^https?:/.test(link) || link.startsWith("#")) continue;
@@ -34,6 +41,7 @@ test("docs build includes both languages, versioned links and package manager ex
   const archived = await readFile("docs/dist/v0.1.0/cli.html", "utf8");
   assert.match(archived, /Documentation · v0\.1\.0/);
   assert.doesNotMatch(archived, /<h2>Tutorials<\/h2>/);
+  assert.doesNotMatch(archived, /(?:projects|worker-project|web-app-project|d1-project)\.html/);
   assert.doesNotMatch(archived, /--template|v0\.2\.0|templates\.html/);
   await access("docs/dist/v0.1.0/zh-TW/cli.html");
   const previous = await readFile("docs/dist/v0.2.0/templates.html", "utf8");
@@ -42,8 +50,27 @@ test("docs build includes both languages, versioned links and package manager ex
   assert.doesNotMatch(previous, /## Styling|src\/client\/style\.css/);
   await access("docs/dist/v0.2.0/zh-TW/templates.html");
   const pages = (await readdir("docs")).filter((file) => file.endsWith(".md"));
+  const linkedPages = new Map();
   for (const versionPrefix of ["", `v${pkg.version}/`]) {
     for (const language of ["", "zh-TW/"]) {
+      const projects = await readFile(
+        join("docs/dist", versionPrefix, language, "projects.html"),
+        "utf8",
+      );
+      for (const project of ["worker-project", "web-app-project", "d1-project", "cache-api"]) {
+        assert.ok(projects.includes(`href="${project}.html"`), `project entry: ${project}`);
+        const tutorial = await readFile(
+          join("docs/dist", versionPrefix, language, `${project}.html`),
+          "utf8",
+        );
+        assert.ok(tutorial.includes('href="projects.html"'), `return to projects: ${project}`);
+        assert.doesNotMatch(tutorial, /&lt;\/details&gt;/);
+        assert.equal(
+          (tutorial.match(/<details(?:\s[^>]*)?>/g) ?? []).length,
+          (tutorial.match(/<\/details>/g) ?? []).length,
+          `balanced disclosure blocks: ${project}`,
+        );
+      }
       for (const page of pages) {
         const html = await readFile(
           join("docs/dist", versionPrefix, language, page.replace(/\.md$/, ".html")),
@@ -103,6 +130,13 @@ test("docs build includes both languages, versioned links and package manager ex
           let path = resolved.pathname.slice("/cf-stack/".length);
           if (!path || path.endsWith("/")) path += "index.html";
           await access(resolve("docs/dist", path));
+          if (resolved.hash && path.endsWith(".html")) {
+            if (!linkedPages.has(path)) {
+              linkedPages.set(path, await readFile(resolve("docs/dist", path), "utf8"));
+            }
+            const anchor = decodeURIComponent(resolved.hash.slice(1));
+            assert.ok(linkedPages.get(path).includes(`id="${anchor}"`), `missing target: ${url}`);
+          }
         }
       }
     }

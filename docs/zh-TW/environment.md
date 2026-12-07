@@ -153,7 +153,7 @@ CLI 會拒絕 `add secret` 與 `env ci-key`，避免寫入舊專案無法讀取�
 `scripts/env.mjs` 與 `scripts/deploy.mjs`。部署腳本會使用環境模組的憑證過濾函式。
 不要重新產生應用程式、覆寫自訂 Terraform，或改寫 `.env`、`.env.age`、
 recipients 與身分檔。Action pin 變更請另依
-[正式環境協調機制](production-guard.md#升級舊專案)審查升級。
+[正式環境協調機制](production-guard.md#更新舊版產生的專案)審查升級。
 
 延伸閱讀：[安全與費用](security.md)、[雲端設定](setup.md)、[CLI 參考](cli.md)、
-[完整教學](tutorial.md)。
+[部署與加密 secrets](tutorial.md)、[選擇實作專案](projects.md)。

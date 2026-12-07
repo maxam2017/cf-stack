@@ -150,6 +150,7 @@ Deployment tokens may affect other projects in the account. R2's free allowance
 is not a spending cap. Setup does not enable billing or change plans.
 Never disable locks, publish state, or auto-delete data to recover a failure.
 
-[Quick start](docs/getting-started.md) · [Tutorial](docs/tutorial.md) ·
+[Quick start](docs/getting-started.md) · [Projects](docs/projects.md) ·
+[Deploy with secrets](docs/tutorial.md) ·
 [CLI](docs/cli.md) · [Security](docs/security.md) ·
 [Recovery](docs/troubleshooting.md)

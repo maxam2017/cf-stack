@@ -47,7 +47,7 @@ State、plan 或暫存 secret 檔案不會上傳為成品。
 
 儲存庫及產生的工作流程都將外部 Actions 固定到完整 commit SHA，checkout
 不保留 Git 憑證。更新必須經過審查，既有 setup guard 請依照
-[升級流程](production-guard.md#升級舊專案)，不要直接略過協定檢查。
+[升級流程](production-guard.md#更新舊版產生的專案)，不要直接略過協定檢查。
 
 ## 本機檔案安全
 
