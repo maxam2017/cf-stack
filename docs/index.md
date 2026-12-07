@@ -1,61 +1,72 @@
 # cf-stack documentation
 
-cf-stack is a CLI for creating TypeScript Cloudflare Workers projects.
-Generated projects use Terraform to manage resources and GitHub Actions to
-deploy. They can be developed and deployed without cf-stack installed.
+Create a TypeScript Cloudflare Workers project with local development,
+Terraform resources, and GitHub Actions deployment. Generated projects run
+without cf-stack installed.
 
-```sh
-npx cf-stack create
-```
+## Start here
 
-The interactive setup asks for repository visibility and optional KV, D1, R2,
-Durable Object bindings and Cron resources. It supports worker (Hono) and web-app (React Router with
-server-side rendering) [templates](templates.md).
-`create` generates local files before offering remote
-setup and deployment. `add` modifies local files only.
+| Your goal                        | Read                              |
+| -------------------------------- | --------------------------------- |
+| Choose something to build        | [Project tutorials](projects.md)  |
+| Run your first Worker locally    | [Quick start](getting-started.md) |
+| Understand the generated project | [How it works](how-it-works.md)   |
+
+The project tutorials start with a new directory. Choose a
+[Worker API](worker-project.md), a [React web app](web-app-project.md),
+a [D1 database API](d1-project.md), or a [Cache API project](cache-api.md).
+No cloud setup is required to start developing locally.
+
+## Guides by task
+
+- Configure deployment with [Cloud setup](setup.md).
+- Follow the [advanced deployment and secrets walkthrough](tutorial.md) for CI, secrets, and recovery.
+- Manage values with [Environment and secrets](environment.md).
+- Add bindings with [Resources](resources.md).
+
+For lookup, use the [CLI reference](cli.md) and [template reference](templates.md).
+For operations, read [Security and costs](security.md),
+[Troubleshooting and recovery](troubleshooting.md), and the
+[production guard](production-guard.md).
+Agents should read the [agent operating contract](agents.md).
 
 ## Project components
 
-| Component        | Responsibility                                                |
-| ---------------- | ------------------------------------------------------------- |
-| `resources.json` | Resource names, Worker bindings, secrets, Cron                |
-| Terraform        | Application KV, D1 and R2 resources                           |
-| `.env.age`       | Age-encrypted public and server values                        |
-| `cf`             | bootstrap, local development, Worker deployment               |
-| GitHub Actions   | Main checks, plan/apply, migrations, deployment, health check |
-| cf-stack         | Create, add resources, resumable initial setup                |
+| Component        | Responsibility                                                         |
+| ---------------- | ---------------------------------------------------------------------- |
+| `resources.json` | Resource names, Worker bindings, secret names, and Cron                |
+| Terraform        | Application KV, D1, and R2 resources                                   |
+| `.env.age`       | Encrypted application values committed to Git                          |
+| `cf`             | Local development, builds, and Worker deployment                       |
+| GitHub Actions   | Checks, Terraform, migrations, deployment, and health verification     |
+| cf-stack         | Project creation, local configuration edits, and resumable cloud setup |
 
-Each project has a private R2 state bucket and its own credentials. The bucket
-is bootstrapped outside the application's Terraform state.
+See [How it works](how-it-works.md) for ownership boundaries and the deployment sequence.
 
 ## CLI usage
 
-Run commands interactively, or supply all required parameters with
-`--non-interactive`. Use `--json` for structured output and `--dry-run` to
-preview changes without modifying local files or remote resources.
-Setup records completed steps so it can resume after a failure.
+```sh
+npx cf-stack create my-service --template worker --non-interactive
+```
 
-- [Quick start](getting-started.md)
-- [End-to-end tutorial](tutorial.md)
-- [Cache API tutorials](cache-api.md)
-- [Environment and secrets](environment.md)
-- [Agent operating contract](agents.md)
-- [Security and costs](security.md)
+This command writes local files without cloud setup. Interactive `create` offers
+cloud setup after creating the files. `add` only edits local configuration.
+Use `--dry-run` to preview changes and `--json` for structured output.
+Remote setup requires `--yes`; the initial commit, push, and deployment require
+the separate `--deploy` option.
 
 ## Supported configurations
 
-Projects support local development and a single production environment using
-a personal GitHub account. Setup creates new resources; it does not adopt
-existing resources.
+Projects support local development and one production environment with a personal
+GitHub account. Setup creates owned resources rather than adopting existing ones.
+The `worker` template is a Hono JSON API. The `web-app` template uses React Router
+v8 server-side rendering, not a client-rendered SPA.
 
-The web-app template renders pages on the Worker with React Router v8 and
-hydrates them in the browser; there is no client-rendered SPA template.
 Staging environments, PR previews, automatic billing setup, resource deletion
-commands and in-place template upgrades are not supported.
+commands, and in-place template upgrades are not supported.
+See the [release checklist](release.md) for verification limits, including
+Cron triggers, remote D1 migrations, and concurrent R2 backend locking.
 
-## Verification status
+## Next steps
 
-Setup and deployment have been verified with a live Cloudflare account and
-public and private GitHub repositories. Cron triggers, remote D1 migrations
-and concurrent Terraform R2 backend locking still require live verification.
-See the [release checklist](release.md) for the remaining checks.
+[Choose a project](projects.md), or [run the minimal local example](getting-started.md).

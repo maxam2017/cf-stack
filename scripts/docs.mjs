@@ -15,22 +15,27 @@ if (!/^\/[a-zA-Z0-9/_-]*\/$/.test(base) && base !== "/")
 const pages = [
   ["index", "Overview", "start"],
   ["getting-started", "Quick start", "start"],
-  ["tutorial", "End-to-end tutorial", "tutorials"],
-  ["cache-api", "Cache API tutorials", "tutorials"],
+  ["how-it-works", "How cf-stack works", "start"],
+  ["projects", "Choose a project", "projects"],
+  ["worker-project", "Build a JSON API", "projects"],
+  ["web-app-project", "Build an SSR web app", "projects"],
+  ["d1-project", "Build a D1 notes API", "projects"],
+  ["cache-api", "Cache HTTP responses", "projects"],
+  ["tutorial", "Deploy with encrypted secrets", "projects"],
+  ["environment", "Manage environment & secrets", "guides"],
+  ["setup", "Set up cloud deployment", "guides"],
   ["templates", "Templates", "reference"],
   ["cli", "CLI reference", "reference"],
-  ["environment", "Environment & secrets", "reference"],
-  ["agents", "For agents", "reference"],
   ["resources", "Resources & migrations", "reference"],
-  ["setup", "Cloud setup", "operations"],
+  ["agents", "For agents", "reference"],
   ["production-guard", "Production coordination", "operations"],
   ["state", "Terraform state", "operations"],
   ["destructive-changes", "Destructive changes", "operations"],
   ["troubleshooting", "Troubleshooting", "operations"],
   ["security", "Security & costs", "operations"],
-  ["release", "Release checklist", "operations"],
+  ["release", "Release checklist", "contributing"],
 ];
-const sectionIds = ["start", "tutorials", "reference", "operations"];
+const sectionIds = ["start", "projects", "guides", "reference", "operations", "contributing"];
 const locales = [
   {
     lang: "en",
@@ -40,7 +45,7 @@ const locales = [
     description:
       "Documentation for cf-stack, a CLI for creating TypeScript Cloudflare Workers projects with Terraform and GitHub Actions.",
     navigation: "Documentation",
-    sections: ["Start here", "Tutorials", "Reference", "Operations"],
+    sections: ["Start here", "Projects", "Guides", "Reference", "Operations", "Contributing"],
     versionLabel: "Documentation",
     managerLabel: "Package manager",
     copy: "Copy",
@@ -57,14 +62,19 @@ const locales = [
     titles: [
       "概覽",
       "快速開始",
-      "完整教學",
-      "Cache API 教學",
+      "cf-stack 如何運作",
+      "選擇實作專案",
+      "建立 JSON API",
+      "建立 SSR 網站",
+      "建立 D1 筆記 API",
+      "快取 HTTP 回應",
+      "部署與加密 secrets",
+      "管理環境變數與 secrets",
+      "設定雲端部署",
       "專案範本",
       "CLI 參考",
-      "環境變數與 secrets",
-      "代理程式操作",
       "資源與資料庫遷移",
-      "雲端設定",
+      "代理程式操作",
       "正式環境協調",
       "Terraform 狀態",
       "破壞性變更",
@@ -75,7 +85,7 @@ const locales = [
     description:
       "cf-stack 使用文件：透過 CLI 建立 TypeScript Cloudflare Workers 專案，使用 Terraform 管理資源並以 GitHub Actions 部署。",
     navigation: "文件導覽",
-    sections: ["快速開始", "教學", "參考資料", "維運"],
+    sections: ["開始使用", "實作專案", "操作指南", "參考資料", "維運", "參與開發"],
     versionLabel: "使用文件",
     managerLabel: "套件管理工具",
     copy: "複製",
@@ -90,7 +100,7 @@ const md = new MarkdownIt({ html: true, linkify: true });
 const escape = (text) => md.utils.escapeHtml(text);
 md.renderer.rules.html_block = (tokens, index) => {
   const content = tokens[index].content;
-  if (/^<\/details>$/.test(content)) return "</details>\n";
+  if (/^<\/details>\n?$/.test(content)) return "</details>\n";
   const details = content.match(/^<details>\n(?:<summary>([^<]*)<\/summary>\n)?$/);
   if (details)
     return `<details>\n${details[1] === undefined ? "" : `<summary>${escape(details[1])}</summary>\n`}`;

@@ -6,6 +6,9 @@ KV 或 D1。各地點的快取彼此獨立，項目也可能被淘汰。
 
 以下範例使用產生的 Hono Worker 範本。請在專案目錄執行指令。
 
+本機步驟需要 macOS 或 Linux、Node.js 22.23+（或支援中的更新 LTS）、npm 與 Git，
+不需要 Cloudflare 帳號。第一次開發 Worker，可以先做 [JSON API 專案](worker-project.md)。
+
 ## 教學一：快取公開 JSON endpoint
 
 ### 步驟 1：建立專案
@@ -24,7 +27,6 @@ npx cf-stack create
 
 ```sh
 npx cf-stack create cache-demo --non-interactive --json --install
-cd cache-demo
 ```
 
 </details>
@@ -38,14 +40,10 @@ cd cache-demo
 
 ### 步驟 2：加入 cache-aside 路由
 
-將 `src/index.ts` 替換為：
+在 `src/app.ts` 的 `app.onError(...)` 前加入以下路由。
+保留包含 `/health` 在內的產生路由，不修改 `src/index.ts`。
 
 ```ts
-import { Hono } from "hono";
-
-type Env = { CACHE_TTL?: string };
-const app = new Hono<{ Bindings: Env }>();
-
 app.get("/api/catalog", async (c) => {
   const cache = caches.default;
   const key = new Request(new URL(c.req.url).toString(), { method: "GET" });
@@ -58,14 +56,12 @@ app.get("/api/catalog", async (c) => {
 
   const response = Response.json(
     { items: ["notebook", "pen"], generatedAt: new Date().toISOString() },
-    { headers: { "Cache-Control": `public, max-age=${Number(c.env.CACHE_TTL ?? 60)}` } },
+    { headers: { "Cache-Control": "public, max-age=60" } },
   );
   await cache.put(key, response.clone());
   response.headers.set("X-Cache", "MISS");
   return response;
 });
-
-export default app;
 ```
 
 快取鍵是完整 URL。若查詢參數會改變回應，就要保留在鍵中。
@@ -74,12 +70,15 @@ export default app;
 ### 步驟 3：在本機執行
 
 ```sh
-npm run dev
+npm run dev -- --port 8787
 ```
 
 連續兩次請求 `http://localhost:8787/api/catalog`。兩次都會包含 `items`
 陣列；第一次標示 `X-Cache: MISS`，第二次可能是 `HIT`。
 本機模擬適合檢查程式，但無法呈現正式環境各地點的快取分布。
+
+以 Ctrl+C 停止伺服器，再執行 `npm run check`。
+產生的測試、型別檢查與正式建置應全部通過，不會部署。
 
 ### 步驟 4：選擇失效策略
 
@@ -127,3 +126,9 @@ authorization headers 放入共用快取鍵。只快取成功、公開且可安�
 
 Durable Object 綁定請參閱[資源設定](resources.md)。Cache API 是應用程式
 程式碼，不是由 `resources.json` 管理的資源。
+
+## 下一步
+
+- 回應需要持久資料時，實作 [D1 筆記 API](d1-project.md)。
+- 確認權限與費用後，依[雲端設定](setup.md)部署。
+- [選擇另一個實作專案](projects.md)。

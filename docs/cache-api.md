@@ -8,6 +8,10 @@ own cache, and entries can be evicted.
 These examples use the generated Hono Worker template. Run commands from the
 project directory.
 
+You need macOS or Linux, Node.js 22.23+ (or a supported newer LTS), npm, and Git.
+No Cloudflare account is needed for the local steps. If this is your first
+Worker, start with the [JSON API project](worker-project.md).
+
 ## Tutorial 1: cache a public JSON endpoint
 
 ### Step 1: create a project
@@ -27,7 +31,6 @@ installation, then decline Cloudflare setup and deployment.
 
 ```sh
 npx cf-stack create cache-demo --non-interactive --json --install
-cd cache-demo
 ```
 
 </details>
@@ -41,14 +44,10 @@ cd cache-demo
 
 ### Step 2: add a cache-aside route
 
-Replace `src/index.ts` with:
+In `src/app.ts`, add this route immediately before `app.onError(...)`.
+Keep the generated routes, including `/health`, and leave `src/index.ts` unchanged.
 
 ```ts
-import { Hono } from "hono";
-
-type Env = { CACHE_TTL?: string };
-const app = new Hono<{ Bindings: Env }>();
-
 app.get("/api/catalog", async (c) => {
   const cache = caches.default;
   const key = new Request(new URL(c.req.url).toString(), { method: "GET" });
@@ -61,14 +60,12 @@ app.get("/api/catalog", async (c) => {
 
   const response = Response.json(
     { items: ["notebook", "pen"], generatedAt: new Date().toISOString() },
-    { headers: { "Cache-Control": `public, max-age=${Number(c.env.CACHE_TTL ?? 60)}` } },
+    { headers: { "Cache-Control": "public, max-age=60" } },
   );
   await cache.put(key, response.clone());
   response.headers.set("X-Cache", "MISS");
   return response;
 });
-
-export default app;
 ```
 
 The cache key is the complete URL. Keep query parameters in the key when they
@@ -78,13 +75,16 @@ data.
 ### Step 3: run locally
 
 ```sh
-npm run dev
+npm run dev -- --port 8787
 ```
 
 Request `http://localhost:8787/api/catalog` twice. Both responses contain an
 `items` array. The first is marked `X-Cache: MISS`; the second may be `HIT`.
 Local emulation is useful for checking the code, but does not model cache
 distribution across production locations.
+
+Stop the server with Ctrl+C, then run `npm run check`. The generated tests,
+type check, and production build should pass without deployment.
 
 ### Step 4: choose an invalidation strategy
 
@@ -134,3 +134,9 @@ Cache only successful, public responses that are safe to serve to every caller.
 
 For a Durable Object binding, see [resource configuration](resources.md).
 Cache API usage is application code, not a managed `resources.json` resource.
+
+## Next steps
+
+- Build a [D1 notes API](d1-project.md) when the response needs persistent data.
+- Use [cloud setup](setup.md) to deploy after reviewing permissions and costs.
+- [Choose another project](projects.md).

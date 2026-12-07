@@ -123,3 +123,9 @@ Gitignored 的 `.cf-stack/setup.json` 只儲存所有權、token ID／名稱
 
 若紀錄遺失，setup 不會直接接管同名資源。
 請參考[疑難排解](troubleshooting.md)，不要為了排除錯誤而猜測所有權。
+
+## 下一步
+
+- 跟著[部署與加密 secrets](tutorial.md)完成正式環境操作。
+- 修改部署或輪替工作流程前，先看[正式環境協調](production-guard.md)。
+- 回到[實作專案](projects.md)選擇本機 app 範例。

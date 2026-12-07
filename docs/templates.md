@@ -1,5 +1,9 @@
 # Project templates
 
+To build an app from scratch, follow the [JSON API](worker-project.md) or
+[SSR web app](web-app-project.md) project. This page compares their generated
+files and supported behavior.
+
 Select a template when creating a project:
 
 ```sh

@@ -1,5 +1,8 @@
 # 專案範本
 
+想從頭做出 app，請跟著 [JSON API](worker-project.md) 或
+[SSR 網站](web-app-project.md)專案操作。本篇比較各範本產生的檔案與支援行為。
+
 建立專案時可指定範本：
 
 ```sh

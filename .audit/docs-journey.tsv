@@ -1,0 +1,9 @@
+decision	reason	evidence
+Preserve flat page URLs	Existing CLI errors and generated projects link to these pages	scripts/docs.mjs and docs/agents.md
+Separate local projects from cloud deployment	New readers can finish without cloud credentials	Existing Worker and web-app templates support local emulation
+Use project hub plus grouped navigation	Readers choose an outcome before reading reference	projects.md links complete Worker, SSR, D1, and Cache API projects
+Keep v0.4.1 sources unchanged	Published archives must retain their content	docs/versions/README.md
+Keep nav registry shape	Adding rows and labels needs less migration than a new page metadata layer	Existing pages tuples and locale titles drive builder
+Verify tutorial code in generated projects	Build success alone cannot prove instructions work	Worker and SSR HTTP checks; D1 migrations/write/read/restart; Cache MISS/HIT; quickstart npm check
+Check cross-page fragments	Existing file-only link validation missed translated anchors	test/docs.test.mjs checks decoded fragments against target page IDs
+Independent read-only review	Separate content authorship from final correctness judgment	Reviewer PASS after quickstart test expectation and translated anchor corrections

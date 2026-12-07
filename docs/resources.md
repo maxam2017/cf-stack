@@ -1,5 +1,9 @@
 # Resources and migrations
 
+For a complete local project, follow the [D1 notes API tutorial](d1-project.md).
+This reference describes binding identity, resource declarations, and migrations.
+See [how cf-stack works](how-it-works.md) for the ownership model.
+
 ## Code bindings are not Cloudflare resource names
 
 | Resource       | Default code binding | Example physical resource name |
