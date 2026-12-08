@@ -68,6 +68,7 @@ export function credentialFreeEnvironment(
     "R2_ACCESS_KEY_ID",
     "R2_SECRET_ACCESS_KEY",
     "CF_STACK_WORKER_SECRETS",
+    "CF_STACK_STAGING_APP_VALUES",
   ])
     delete env[name];
   return env;

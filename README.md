@@ -64,6 +64,8 @@ node bin/cf-stack.js create my-service
 - Terraform provisioning, private per-project R2 state, lockfile backend.
 - `cf` bootstrap, version-pinned development and deployment.
 - GitHub production environment secrets, main-only automatic deployment.
+- Optional [staging](docs/staging.md) and [PR Preview](docs/preview.md) for
+  reviewing changes on a Worker separate from production.
 - One `.env` for local values; public `VITE_*` values and server-only secrets
   are committed as age-encrypted `.env.age` and restored with a backed-up key.
 - Shared queued production guard so credential rotation and Deploy never overlap.

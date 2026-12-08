@@ -1,10 +1,14 @@
 import { readFileSync, existsSync } from "node:fs";
 import { bindings, defineConfig, exports as cfExports, triggers } from "cf/config";
 import { localId } from "./scripts/local-id.mjs";
-import { usesAssets } from "./scripts/manifest.mjs";
+import { sharedStagingResourceName, usesAssets } from "./scripts/manifest.mjs";
 
 const manifest = JSON.parse(readFileSync(new URL("./resources.json", import.meta.url), "utf8"));
 const outputPath = new URL("./.cf-stack/bindings.json", import.meta.url);
+const workerName =
+  (process.env.CLOUDFLARE_PREVIEW_BUILD === "true" && process.env.CF_STACK_PREVIEW_WORKER) ||
+  (process.env.CF_STACK_DEPLOY === "1" && process.env.CF_STACK_WORKER_NAME) ||
+  manifest.project.name;
 const deployed =
   process.env.CF_STACK_DEPLOY === "1" && existsSync(outputPath)
     ? JSON.parse(readFileSync(outputPath, "utf8"))
@@ -20,7 +24,11 @@ const env: Record<
   | ReturnType<typeof bindings.assets>
 > = {
   CF_STACK_PROJECT_ID: bindings.text(manifest.project.id),
-  CF_STACK_REVISION: bindings.text(process.env.GITHUB_SHA ?? "local"),
+  CF_STACK_REVISION: bindings.text(
+    (process.env.CLOUDFLARE_PREVIEW_BUILD === "true" && process.env.CF_STACK_PREVIEW_REVISION) ||
+      process.env.GITHUB_SHA ||
+      "local",
+  ),
 };
 if (usesAssets(manifest.project.template)) env.ASSETS = bindings.assets();
 
@@ -30,14 +38,18 @@ for (const [binding, value] of Object.entries(manifest.resources)) {
   const output = deployed[binding];
   if (resource.type === "do") {
     env[binding] = bindings.durableObject({
-      worker: manifest.project.name,
+      worker: workerName,
       exportName: resource.className,
     });
     continue;
   }
+  const name =
+    process.env.CF_STACK_DEPLOY === "1" && process.env.TF_VAR_cf_stack_shared_staging === "true"
+      ? sharedStagingResourceName(manifest.project.id, binding, resource.name)
+      : resource.name;
   if (
     process.env.CF_STACK_DEPLOY === "1" &&
-    (!output || output.type !== resource.type || output.name !== resource.name || !output.id)
+    (!output || output.type !== resource.type || output.name !== name || !output.id)
   )
     throw new Error(
       `Missing or stale Terraform output for ${binding}; apply Terraform before deployment.`,
@@ -46,10 +58,10 @@ for (const [binding, value] of Object.entries(manifest.resources)) {
     env[binding] = bindings.kv({ id: output?.id ?? localId(manifest.project.id, binding, "kv") });
   if (resource.type === "d1")
     env[binding] = bindings.d1({
-      name: resource.name,
+      name,
       id: output?.id ?? localId(manifest.project.id, binding, "d1"),
     });
-  if (resource.type === "r2") env[binding] = bindings.r2({ name: output?.name ?? resource.name });
+  if (resource.type === "r2") env[binding] = bindings.r2({ name });
 }
 for (const name of new Set([
   ...(manifest.secrets ?? []),
@@ -71,7 +83,7 @@ const durableObjectExports = Object.fromEntries(
 
 export default defineConfig({
   worker: {
-    name: manifest.project.name,
+    name: workerName,
     entrypoint: webApp ? "./workers/app.ts" : "./src/index.ts",
     compatibilityDate: "2026-12-01",
     workersDev: true,

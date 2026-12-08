@@ -77,6 +77,11 @@ cf-stack setup --yes --deploy
 `cf auth login` 的 OAuth 授權須包含 `account_api_tokens:create`，
 可透過 `cf auth whoami --json` 確認。不接受 Global API key。
 
+### Staging
+
+`cf-stack setup --staging --account <id> --dry-run` 離線預覽 staging 帳號與既有儲存庫。
+通過審查後用 `--yes` 設定；`--staging` 不接受 `--deploy`。詳見 [staging](staging.md)。
+
 ## add
 
 ```sh

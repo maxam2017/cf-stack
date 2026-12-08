@@ -22,6 +22,8 @@ function cloud() {
     repo: null,
     environment: null,
     policies: [],
+    stagingPolicies: [],
+    variables: {},
     secrets: {},
     tokens: [],
     bucket: null,
@@ -120,10 +122,13 @@ function cloud() {
         return json({ id: args[3] });
       }
       if (args.slice(0, 3).join(" ") === "r2 buckets get")
-        return state.bucket ? json(state.bucket) : missing();
+        return (args[3].includes("-staging-") ? state.stagingBucket : state.bucket)
+          ? json(args[3].includes("-staging-") ? state.stagingBucket : state.bucket)
+          : missing();
       if (args.slice(0, 3).join(" ") === "r2 buckets create") {
-        state.bucket = { name: args[4], storage_class: "Standard" };
-        return json(state.bucket);
+        const property = args[4].includes("-staging-") ? "stagingBucket" : "bucket";
+        state[property] = { name: args[4], storage_class: "Standard" };
+        return json(state[property]);
       }
     }
     if (command === "gh") {
@@ -180,7 +185,10 @@ function cloud() {
         state.secrets[args[2]] = options.input;
         return json({});
       }
-      if (args[0] === "variable") return json({});
+      if (args[0] === "variable") {
+        state.variables[args[2]] = args[args.indexOf("--body") + 1];
+        return json({});
+      }
       if (args[0] === "api" && args[1] === "--method") {
         const endpoint = args[3];
         if (endpoint.endsWith("/setup-guard.yml/dispatches")) {
@@ -207,11 +215,14 @@ function cloud() {
           return { code: 0, stdout: "", stderr: "" };
         }
         if (endpoint.endsWith("/deployment-branch-policies")) {
-          state.policies.push(JSON.parse(options.input));
+          (endpoint.includes("/staging/") ? state.stagingPolicies : state.policies).push(
+            JSON.parse(options.input),
+          );
           return json({});
         }
-        state.environment = JSON.parse(options.input);
-        return json(state.environment);
+        const key = endpoint.endsWith("/staging") ? "stagingEnvironment" : "environment";
+        state[key] = JSON.parse(options.input);
+        return json(state[key]);
       }
       const endpoint = args[1].split("?")[0];
       if (endpoint.endsWith("/git/ref/heads/main"))
@@ -267,9 +278,17 @@ function cloud() {
       if (endpoint.endsWith("/secrets"))
         return json({ secrets: Object.keys(state.secrets).map((name) => ({ name })) });
       if (endpoint.endsWith("/deployment-branch-policies"))
-        return json({ branch_policies: state.policies });
+        return json({
+          branch_policies: endpoint.includes("/staging/") ? state.stagingPolicies : state.policies,
+        });
       if (endpoint.endsWith("/environments/production"))
         return state.environment ? json(state.environment) : missing();
+      if (endpoint.endsWith("/environments/staging"))
+        return state.stagingEnvironment ? json(state.stagingEnvironment) : missing();
+      if (endpoint.includes("/actions/variables/")) {
+        const value = state.variables[endpoint.split("/").at(-1)];
+        return value === undefined ? missing() : json({ value });
+      }
       if (endpoint.startsWith("repos/")) return state.repo ? json(state.repo) : missing();
     }
     throw new Error(`Unhandled mocked call: ${command} ${args.join(" ")}`);
@@ -315,6 +334,61 @@ test("setup preview is entirely offline and has no journal side effect", async (
   assert.equal(result.remoteChanges, false);
   assert.deepEqual(fake.state.calls, []);
   assert.equal((await readdir(root)).includes(".cf-stack"), false);
+});
+test("setup --staging reuses the owned repository and initializes only staging credentials", async (t) => {
+  const root = await fixture(t);
+  const fake = cloud();
+  const staging = { directory: root, account: "b".repeat(32), staging: true };
+  await assert.rejects(
+    setupProject({ ...staging, dryRun: true }, fake),
+    /Complete production setup/,
+  );
+  await setupProject(options(root), fake);
+  const journal = join(root, ".cf-stack/setup.json");
+  const production = await readFile(journal, "utf8");
+  fake.state.hasMain = true;
+  fake.state.calls = [];
+  const plan = await setupProject({ ...staging, dryRun: true }, fake);
+  assert.equal(plan.repo, options(root).repo);
+  assert.equal(plan.staging.productionAccount, options(root).account);
+  assert.deepEqual(fake.state.calls, []);
+  await assert.rejects(setupProject(staging, fake), { code: "CONFIRMATION_REQUIRED" });
+  const result = await setupProject({ ...staging, yes: true }, fake);
+  assert.equal(result.environment, "staging");
+  assert.equal(result.account, staging.account);
+  assert.equal(result.worker, plan.staging.worker);
+  assert.equal(fake.state.variables.CF_STACK_STAGING_ENABLED, "true");
+  assert.equal(fake.state.variables.CF_STACK_STAGING_WORKER, result.worker);
+  assert.equal(fake.state.variables.CLOUDFLARE_PRODUCTION_ACCOUNT_ID, options(root).account);
+  assert.equal(fake.state.variables.CF_STACK_STAGING_SHARED_ACCOUNT, "false");
+  const writes = fake.state.calls.filter(({ args }) => args[0] === "secret");
+  assert.equal(writes.length, 3);
+  assert.ok(writes.every(({ args }) => args.includes("staging") && args[2].startsWith("STAGING_")));
+  assert.equal(await readFile(journal, "utf8"), production);
+  assert.doesNotMatch(
+    await readFile(join(root, ".cf-stack/staging-setup.json"), "utf8"),
+    /secret-value/,
+  );
+  fake.state.calls = [];
+  await setupProject({ ...staging, yes: true }, fake);
+  assert.ok(!fake.state.calls.some(({ args }) => args[0] === "secret" || args[0] === "variable"));
+  await addResource({ directory: root, type: "d1", binding: "DB" });
+  await assert.rejects(setupProject({ ...staging, yes: true }, fake), { code: "STAGING_ENABLED" });
+});
+test("shared-account staging uses its own Worker, bucket, and credentials", async (t) => {
+  const root = await fixture(t);
+  const fake = cloud();
+  const production = await setupProject(options(root), fake);
+  const staging = { ...options(root), staging: true };
+  const preview = await setupProject({ ...staging, dryRun: true }, fake);
+  assert.equal(preview.staging.sharedAccount, true);
+  assert.notEqual(preview.bucket, production.stateBucket);
+  assert.match(preview.staging.worker, /^test-worker-staging-/);
+  assert.ok(preview.warnings.some((warning) => warning.includes("account-scoped")));
+  const result = await setupProject(staging, fake);
+  assert.equal(result.account, production.account);
+  assert.equal(result.stateBucket, preview.bucket);
+  assert.equal(fake.state.variables.CF_STACK_STAGING_SHARED_ACCOUNT, "true");
 });
 test("setup uses CF_STACK_BOOTSTRAP_TOKEN for cf calls and never persists it", async (t) => {
   const root = await fixture(t);

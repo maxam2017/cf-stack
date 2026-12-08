@@ -90,8 +90,10 @@ private. See [Environment and secrets](environment.md).
 ## Boundaries
 
 The supported model is local development and one production environment using
-a personal GitHub account. There is no staging environment, PR preview system,
-automatic billing setup, resource deletion command, or in-place template upgrade.
+a personal GitHub account. New projects include optional, manually configured
+[staging](staging.md) on a separate Worker and optional
+[PR Previews](preview.md) on its staging Worker. There is no automatic billing
+setup, resource deletion command, or in-place template upgrade.
 Setup creates resources rather than importing existing ones.
 The web-app template is server-rendered, not a client-rendered SPA.
 

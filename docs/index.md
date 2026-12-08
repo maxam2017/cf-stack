@@ -57,12 +57,14 @@ the separate `--deploy` option.
 
 ## Supported configurations
 
-Projects support local development and one production environment with a personal
-GitHub account. Setup creates owned resources rather than adopting existing ones.
+Projects support local development, one production environment with a personal
+GitHub account, and optional [staging](staging.md) on a separate Worker.
+Setup creates owned production resources rather than adopting existing ones.
 The `worker` template is a Hono JSON API. The `web-app` template uses React Router
 v8 server-side rendering, not a client-rendered SPA.
 
-Staging environments, PR previews, automatic billing setup, resource deletion
+New projects can enable [PR Previews](preview.md) after deploying staging.
+Automatic billing setup, standalone resource deletion
 commands, and in-place template upgrades are not supported.
 See the [release checklist](release.md) for verification limits, including
 Cron triggers, remote D1 migrations, and concurrent R2 backend locking.

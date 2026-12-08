@@ -68,6 +68,7 @@ export const options = {
   built: { type: "boolean" },
   install: { type: "boolean" },
   setup: { type: "boolean" },
+  staging: { type: "boolean" },
   deploy: { type: "boolean" },
 } as const satisfies ParseArgsOptionsConfig;
 
@@ -102,7 +103,7 @@ export const COMMANDS = {
   setup: {
     description:
       "Provision Cloudflare/GitHub setup. Requires --yes; --deploy additionally permits initial commit/push.",
-    flags: ["account", "repo", "deploy"],
+    flags: ["account", "repo", "deploy", "staging"],
   },
   add: {
     description: "Add kv, d1, r2, do, cron, or secret to local files only.",
@@ -152,6 +153,7 @@ cf-stack create [name] [--directory path] [--visibility private|public]
                 [--resource kv:CACHE --resource d1:DB --resource r2:FILES --resource do:COUNTERS]
                 [--schedule "*/5 * * * *"] [--install] [--setup --account id --repo owner/name]
 cf-stack setup  [--directory path] --account id --repo owner/name [--yes] [--deploy]
+cf-stack setup  --staging --account id [--yes] [--dry-run]
 cf-stack add    kv|d1|r2 --binding NAME [--name resource-name] [--directory path]
 cf-stack add    do --binding NAME [--class-name ClassName] [--directory path]
 cf-stack add    cron --schedule "*/5 * * * *" [--directory path]
@@ -704,21 +706,26 @@ async function setupCommand(
     command !== "setup" || positionals.length === 1,
     "setup takes no positional arguments",
   );
-  const saved = await readJson<SetupJournal>(join(projectDirectory, ".cf-stack/setup.json"));
+  const staging = values.staging === true;
+  const saved = await readJson<SetupJournal>(
+    join(projectDirectory, staging ? ".cf-stack/staging-setup.json" : ".cf-stack/setup.json"),
+  );
   let account = values.account ?? saved?.account;
   let repo = values.repo ?? saved?.repo;
   let deploy = values.deploy ?? (command === "create" && interactive);
   if (interactive) {
-    account ??= await ask("text", { message: "Cloudflare account ID?" });
-    repo ??= await ask("text", { message: "Personal GitHub owner/repository?" });
-    if (command === "setup" && values.deploy === undefined)
+    account ??= await ask("text", {
+      message: staging ? "Staging Cloudflare account ID?" : "Cloudflare account ID?",
+    });
+    if (!staging) repo ??= await ask("text", { message: "Personal GitHub owner/repository?" });
+    if (!staging && command === "setup" && values.deploy === undefined)
       deploy = await ask("confirm", {
         message: "Also create/push the initial commit and wait for deployment?",
         initialValue: false,
       });
   }
   const { setupProject, setupPlan } = await import("./setup.mjs");
-  const plan = await setupPlan({ directory: projectDirectory, account, repo, deploy });
+  const plan = await setupPlan({ directory: projectDirectory, account, repo, deploy, staging });
   let yes = values.yes;
   if (!dryRun && !yes && interactive) {
     process.stderr.write(`${JSON.stringify(plan, null, 2)}\n`);
@@ -728,18 +735,20 @@ async function setupCommand(
     });
   }
   const data = await setupProject(
-    { directory: projectDirectory, account, repo, deploy, dryRun, yes },
+    { directory: projectDirectory, account, repo, deploy, staging, dryRun, yes },
     {
       progress: (step) => process.stderr.write(`setup: ${step}\n`),
     },
   );
   emit(
     created ? { created: created.created, setup: data } : data,
-    deploy
-      ? []
-      : [
-          "Review/commit your project, then push main to deploy",
-          "Or explicitly authorize: cf-stack setup --deploy --yes",
-        ],
+    staging
+      ? ["From the Deploy staging workflow on main, select the reviewed full commit SHA."]
+      : deploy
+        ? []
+        : [
+            "Review/commit your project, then push main to deploy",
+            "Or explicitly authorize: cf-stack setup --deploy --yes",
+          ],
   );
 }

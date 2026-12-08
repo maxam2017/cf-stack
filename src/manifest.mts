@@ -1,6 +1,12 @@
 // Copied into generated projects: no dependency on cf-stack at runtime.
 import { createHash, randomUUID } from "node:crypto";
 
+/** Physical names for staging resources when the account also hosts production. */
+export function sharedStagingResourceName(projectId: string, binding: string, name: string) {
+  const suffix = createHash("sha256").update(`${projectId}:${binding}:${name}`).digest("hex");
+  return `cfstg-${projectId.slice(0, 8)}-${suffix.slice(0, 24)}`;
+}
+
 export type ResourceType = "kv" | "d1" | "r2" | "do";
 export type Template = "worker" | "web-app";
 export type Resource =

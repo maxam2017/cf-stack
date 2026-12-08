@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, writeFile, mkdir, rm } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile, mkdir, rm, symlink } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { spawn, spawnSync } from "node:child_process";
@@ -6,7 +6,7 @@ import { createServer } from "node:net";
 import { setTimeout as delay } from "node:timers/promises";
 import assert from "node:assert/strict";
 import { createProject } from "../dist/project.mjs";
-import { TEMPLATES, usesAssets } from "../dist/manifest.mjs";
+import { sharedStagingResourceName, TEMPLATES, usesAssets } from "../dist/manifest.mjs";
 
 // Real local build / Terraform validation / emulated storage. No cloud credentials.
 const workspace = await mkdtemp(join(process.env.TMPDIR ?? tmpdir(), "cf-stack-smoke-"));
@@ -16,9 +16,9 @@ for (const key of Object.keys(env)) {
   if (/TOKEN|SECRET|PASSWORD|CREDENTIAL|CLOUDFLARE|GITHUB|^GH_|^AWS_|^NODE_TEST_CONTEXT$/.test(key))
     delete env[key];
 }
-function run(command, args, extra = {}) {
+function run(command, args, extra = {}, cwd = root) {
   const result = spawnSync(command, args, {
-    cwd: root,
+    cwd,
     env: { ...env, ...extra },
     encoding: "utf8",
     timeout: 300_000,
@@ -79,6 +79,32 @@ function stopServer() {
     dev = undefined;
   }
 }
+async function smokePreview(template, manifest, cf) {
+  const revision = "a".repeat(40);
+  const scratch = join(workspace, `preview-${template}`);
+  await mkdir(scratch);
+  await symlink(root, join(scratch, "candidate"), "dir");
+  const manifestPath = join(root, "resources.json");
+  try {
+    await writeFile(manifestPath, JSON.stringify({ ...manifest, resources: {}, crons: [] }));
+    run("npm", ["run", "build"], {
+      CLOUDFLARE_PREVIEW_BUILD: "true",
+      CF_STACK_PREVIEW_WORKER: `${manifest.project.name}-staging-${manifest.project.id.slice(0, 8)}`,
+      CF_STACK_PREVIEW_REVISION: revision,
+    });
+    run(
+      process.execPath,
+      [join(root, "scripts/preview.mjs"), "validate"],
+      { PR_REVISION: revision },
+      scratch,
+    );
+    run(cf, ["previews", "deploy", "--prebuilt", "--preview-name", "pr-42", "--dry-run"]);
+  } finally {
+    await writeFile(manifestPath, JSON.stringify(manifest));
+    run(process.execPath, ["scripts/types.mjs"]);
+  }
+}
+
 async function smokeTemplate(template) {
   root = join(workspace, template);
   const created = await createProject({
@@ -103,6 +129,39 @@ async function smokeTemplate(template) {
   if (template !== "web-app") deployArgs.push("--mode", "production");
   deployArgs.push("--no-provision", "--dry-run");
   run(cf, deployArgs);
+  const manifest = JSON.parse(await readFile(join(root, "resources.json"), "utf8"));
+  await smokePreview(template, manifest, cf);
+  const stagingNames = Object.fromEntries(
+    Object.entries(manifest.resources)
+      .filter(([, resource]) => resource.type !== "do")
+      .map(([binding, resource]) => [
+        binding,
+        sharedStagingResourceName(manifest.project.id, binding, resource.name),
+      ]),
+  );
+  await writeFile(
+    join(root, "terraform/staging.tftest.hcl"),
+    `mock_provider "cloudflare" {}
+variables {
+  cloudflare_account_id = "${"a".repeat(32)}"
+}
+run "shared_staging" {
+  command = plan
+  variables {
+    cf_stack_shared_staging = true
+  }
+  assert {
+    condition = (
+      cloudflare_d1_database.app["DB"].name == "${stagingNames.DB}" &&
+      cloudflare_workers_kv_namespace.app["CACHE"].title == "${stagingNames.CACHE}" &&
+      cloudflare_r2_bucket.app["FILES"].name == "${stagingNames.FILES}"
+    )
+    error_message = "Shared staging must use the generated physical resource names."
+  }
+}
+`,
+  );
+  run("terraform", ["-chdir=terraform", "test"]);
 
   await writeFile(
     join(root, "migrations/DB/0001_smoke.sql"),
@@ -205,7 +264,6 @@ export async function loader({ context }: Route.LoaderArgs) {
   stopServer();
 
   await mkdir(join(root, ".cf-stack"), { recursive: true });
-  const manifest = JSON.parse(await readFile(join(root, "resources.json"), "utf8"));
   const output = Object.fromEntries(
     Object.entries(manifest.resources)
       .filter(([, resource]) => resource.type !== "do")
@@ -213,17 +271,28 @@ export async function loader({ context }: Route.LoaderArgs) {
         binding,
         {
           ...resource,
+          name: stagingNames[binding],
           id:
             resource.type === "d1"
               ? created.projectId
               : resource.type === "kv"
                 ? created.projectId.replaceAll("-", "")
-                : resource.name,
+                : stagingNames[binding],
         },
       ]),
   );
   await writeFile(join(root, ".cf-stack/bindings.json"), JSON.stringify(output));
-  run("npm", ["run", "build"], { CF_STACK_DEPLOY: "1", GITHUB_SHA: "fixture-revision" });
+  const stagingName = `${manifest.project.name}-staging-${created.projectId.slice(0, 8)}`;
+  run("npm", ["run", "build"], {
+    CF_STACK_DEPLOY: "1",
+    CF_STACK_WORKER_NAME: stagingName,
+    TF_VAR_cf_stack_shared_staging: "true",
+    GITHUB_SHA: "fixture-revision",
+  });
+  const workerConfig = JSON.parse(
+    await readFile(join(root, ".cloudflare/output/v1/workers/default/worker.config.json"), "utf8"),
+  );
+  assert.equal(workerConfig.name, stagingName);
   run(cf, deployArgs);
   if (usesAssets(template)) {
     const preview = await startServer(join(root, "node_modules/.bin/vite"), ["preview"]);
@@ -243,7 +312,7 @@ export async function loader({ context }: Route.LoaderArgs) {
     stopServer();
   }
   console.log(
-    `PASS ${template}: independent build, Terraform validate, local D1/KV/R2, ${template === "worker" ? "Worker reload, " : "SSR/resource routing, dev reload, production preview, "}deployment bindings dry-run. No cloud API calls.`,
+    `PASS ${template}: independent build, mock Terraform staging plan, local D1/KV/R2, ${template === "worker" ? "Worker reload, " : "SSR/resource routing, dev reload, built preview, "}shared-account staging and PR Preview build dry-runs. No cloud API calls.`,
   );
 }
 try {

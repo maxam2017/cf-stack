@@ -78,6 +78,12 @@ subprocesses. `CLOUDFLARE_API_TOKEN` is a fallback. `cf auth login` works only
 when its OAuth grant includes `account_api_tokens:create`; verify with
 `cf auth whoami --json`. Global API keys are refused.
 
+### Staging
+
+`cf-stack setup --staging --account <id> --dry-run` previews the selected staging
+account and existing project repository. Pass `--yes` to provision
+staging; `--deploy` is not accepted with `--staging`. See [staging](staging.md).
+
 ## add
 
 ```sh

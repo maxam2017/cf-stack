@@ -62,6 +62,7 @@ node bin/cf-stack.js create my-service
 - Durable Object SQLite 類別 export 隨 Worker 部署管理，不由 Terraform 建立。
 - 使用固定版本的 `cf` 進行初始設定、開發與部署。
 - GitHub production environment secrets，僅 main 自動部署。
+- 選用 [staging](docs/zh-TW/staging.md) 與 [PR Preview](docs/zh-TW/preview.md)，在獨立 Worker 驗證改動。
 - 單一 `.env` 保存本機值；公開 `VITE_*` 與僅伺服器 secrets 以 age 加密的
   `.env.age` 提交，並可用備份金鑰還原。
 - 部署與憑證輪替共用會排隊的 production guard。

@@ -1,0 +1,67 @@
+name: Deploy staging
+on:
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: "Full commit SHA of reviewed application code"
+        type: string
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: staging
+  queue: max
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main' && vars.CF_STACK_STAGING_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - name: Validate requested revision
+        env:
+          REVISION: ${{ inputs.revision }}
+        run: |
+          if [[ ! "$REVISION" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Enter the full lowercase commit SHA."
+            exit 1
+          fi
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ inputs.revision }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify checked-out revision
+        env:
+          REVISION: ${{ inputs.revision }}
+        run: |
+          if [[ "$(git rev-parse HEAD)" != "$REVISION" ]]; then
+            echo "::error::Checkout does not match the requested revision."
+            exit 1
+          fi
+          if [[ -z "$(git for-each-ref --contains "$REVISION" refs/remotes/origin/)" ]]; then
+            echo "::error::The revision must be reachable from a branch in this repository."
+            exit 1
+          fi
+          echo "## Staging candidate: \`$REVISION\`" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run check
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+      - name: Plan, apply, migrate, publish, verify
+        run: npm run deploy:staging
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.STAGING_CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.STAGING_CLOUDFLARE_API_TOKEN }}
+          TF_STATE_BUCKET: ${{ vars.STAGING_TF_STATE_BUCKET }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.STAGING_R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.STAGING_R2_SECRET_ACCESS_KEY }}
+          CF_STACK_PRODUCTION_ACCOUNT_ID: ${{ vars.CLOUDFLARE_PRODUCTION_ACCOUNT_ID }}
+          CF_STACK_STAGING_SHARED_ACCOUNT: ${{ vars.CF_STACK_STAGING_SHARED_ACCOUNT }}
+          CF_STACK_STAGING_REVISION: ${{ inputs.revision }}
+          CF_STACK_STAGING_APP_VALUES: ${{ secrets.STAGING_APP_VALUES }}
