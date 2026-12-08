@@ -10,6 +10,7 @@
     "typecheck": "node scripts/types.mjs && tsc --noEmit",
     "check": "npm run test && npm run typecheck && npm run build",
     "deploy": "node scripts/deploy.mjs",
+    "deploy:staging": "node scripts/deploy.mjs --staging",
     "migrate:local": "node scripts/migrate.mjs --local",
     "env:seal": "node scripts/env.mjs seal",
     "env:unseal": "node scripts/env.mjs unseal",

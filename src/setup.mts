@@ -19,6 +19,7 @@ export interface SetupOptions {
   account?: string;
   repo?: string;
   deploy?: boolean;
+  staging?: boolean;
   dryRun?: boolean;
   yes?: boolean;
 }
@@ -44,6 +45,7 @@ export interface SetupPlan {
   envSealed: boolean;
   steps: string[];
   warnings: string[];
+  staging?: { productionAccount: string; worker: string; sharedAccount: boolean };
 }
 export function deploymentPermissions(manifest: Manifest) {
   const permissions = ["Workers Scripts Write", "Account Settings Read"];
@@ -63,10 +65,33 @@ export async function setupPlan({
   account,
   repo,
   deploy = false,
+  staging = false,
 }: SetupOptions): Promise<SetupPlan> {
   const root = resolve(directory);
   const manifest = await loadProject(root);
-  const saved = await readJson<SetupJournal>(join(root, ".cf-stack/setup.json"));
+  const production = await readJson<SetupJournal>(join(root, ".cf-stack/setup.json"));
+  const saved = staging
+    ? await readJson<SetupJournal>(join(root, ".cf-stack/staging-setup.json"))
+    : production;
+  if (staging) {
+    requireValue(!deploy, "setup --staging configures staging; deploy from the staging workflow.");
+    requireValue(
+      production?.projectId === manifest.project.id && production.steps.variables,
+      "Complete production setup in this checkout before running setup --staging.",
+    );
+    requireValue(
+      !repo || repo === production.repo,
+      "Staging uses the existing production repository.",
+    );
+    requireValue(
+      await access(join(root, ".github/workflows/staging.yml")).then(
+        () => true,
+        () => false,
+      ),
+      "This project does not include the staging workflow. Add the current staging template first.",
+    );
+    repo ??= production.repo;
+  }
   account ??= saved?.account;
   repo ??= saved?.repo;
   requireValue(
@@ -74,7 +99,8 @@ export async function setupPlan({
     "setup requires a Cloudflare --account ID (32 lowercase hex characters)",
   );
   requireValue(repo && REPO_PATTERN.test(repo), "setup requires --repo owner/name");
-  const bucket = `${manifest.project.name}-tfstate-${manifest.project.id.slice(0, 8)}`;
+  const suffix = manifest.project.id.slice(0, 8);
+  const bucket = `${manifest.project.name}-${staging ? "staging-" : ""}tfstate-${suffix}`;
   const envSealed = await access(join(root, ".env.age")).then(
     () => true,
     () => false,
@@ -96,7 +122,7 @@ export async function setupPlan({
       { exitCode: 3 },
     );
   }
-  return {
+  const plan = {
     directory: root,
     ...targets,
     permissions: deploymentPermissions(manifest),
@@ -130,6 +156,35 @@ export async function setupPlan({
         : []),
     ],
   };
+  if (!staging || !production) return plan;
+  const sharedAccount = account === production.account;
+  return {
+    ...plan,
+    envSealed: false,
+    staging: {
+      productionAccount: production.account,
+      worker: `${manifest.project.name}-staging-${suffix}`,
+      sharedAccount,
+    },
+    steps: [
+      "Verify the existing project repository and the staging workflow on main",
+      "Configure the staging environment restricted to main",
+      `Create/verify owned private Standard R2 bucket ${bucket}`,
+      "Create staging-specific credentials and verify R2 locking",
+      "Set staging environment secrets and variables, then enable staging",
+    ],
+    warnings: [
+      "R2 and workers.dev must already be enabled in the selected account.",
+      ...(sharedAccount
+        ? [
+            "Staging shares the production Cloudflare account and quotas, but uses a different Worker, state, and managed resources.",
+            "Deployment credentials are account-scoped and can affect production. Deploy only reviewed code.",
+          ]
+        : []),
+      "This does not deploy or set application values. Configure STAGING_APP_VALUES separately if required.",
+      "Setup retains resources on failure. Enabled staging cannot have its credentials replaced by setup.",
+    ],
+  };
 }
 
 export async function setupProject(options: SetupOptions, dependencies: SetupDependencies = {}) {
@@ -138,7 +193,9 @@ export async function setupProject(options: SetupOptions, dependencies: SetupDep
   if (!options.yes)
     throw new StackError(
       "CONFIRMATION_REQUIRED",
-      "Review setup --dry-run, then pass --yes to approve these remote operations. Initial commit/push also requires --deploy.",
+      plan.staging
+        ? "Review setup --staging --dry-run, then pass --yes to approve staging setup."
+        : "Review setup --dry-run, then pass --yes to approve these remote operations. Initial commit/push also requires --deploy.",
       {
         exitCode: 6,
         details: { plan },

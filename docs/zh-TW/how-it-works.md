@@ -81,8 +81,10 @@ Setup 與 Deploy 共用[正式環境協調機制](production-guard.md)，
 
 ## 支援邊界
 
-支援模式是本機開發與使用個人 GitHub 帳號的單一正式環境。
-目前沒有 staging 環境、PR 預覽、自動啟用計費、資源刪除指令或原地範本升級。
+支援本機開發與使用個人 GitHub 帳號的單一正式環境。
+新專案可在同一或不同 Cloudflare 帳號設定選用的 [staging](staging.md)，並使用獨立 Worker。
+也可在 staging Worker 啟用 [PR Preview](preview.md)。
+目前沒有自動啟用計費、資源刪除指令或原地範本升級。
 Setup 建立新資源，不匯入既有資源。
 web-app 範本是伺服器端渲染，不是用戶端渲染的 SPA。
 

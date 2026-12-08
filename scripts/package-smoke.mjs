@@ -90,6 +90,9 @@ async function verifyTemplate(bin, template) {
   assert.equal(preview.data.remoteChanges, false);
   for (const path of [
     ".github/workflows/deploy.yml",
+    ".github/workflows/staging.yml",
+    ".github/workflows/preview.yml",
+    ".github/workflows/preview-build.yml",
     ".github/workflows/setup-guard.yml",
     ".gitignore",
     ".env.example",
@@ -97,6 +100,7 @@ async function verifyTemplate(bin, template) {
     "scripts/manifest.mjs",
     "scripts/env.mjs",
     "scripts/setup-guard.mjs",
+    "scripts/preview.mjs",
     "resources.schema.json",
   ]) {
     await access(join(project, path));
@@ -105,6 +109,7 @@ async function verifyTemplate(bin, template) {
   for (const script of ["env:seal", "env:unseal", "env:check", "env:show"])
     assert.ok(pkg.scripts[script], `missing ${script}`);
   assert.ok(pkg.devDependencies["age-encryption"]);
+  assert.equal(pkg.scripts["deploy:staging"], "node scripts/deploy.mjs --staging");
   assert.match(await readFile(join(project, ".github/workflows/deploy.yml"), "utf8"), /AGE_KEY/);
   const config = await readFile(join(project, "cloudflare.config.ts"), "utf8");
   assert.match(config, /CF_STACK_DEPLOY/);

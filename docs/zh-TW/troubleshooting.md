@@ -60,6 +60,15 @@ Setup 會等待特定 commit，並驗證專案 UUID 與 revision。
 若需重現，請直接執行失敗的**非機密**檢查並遮蔽 log；
 不要只為了取得詳細錯誤而直接建立 token。
 
+請依部署摘要判斷是否適合重跑：
+
+- **還沒開始 apply：** 先修正設定、state 存取或 plan 問題。若出現非預期變更，先審查再套用。
+- **已開始 apply 或 D1 遷移：** 環境可能已部分更新。重跑前，比對 Terraform state、
+  D1 遷移紀錄與指定的 revision，保留既有資源和已套用的 SQL。
+- **Worker 已發佈：** 比對 `/health` 觀察到的 revision 與指定版本，再檢查
+  Worker 部署紀錄和執行錯誤。若 schema 仍相容，可以重部署舊版 Worker，
+  但這不會復原 D1 資料。
+
 ## 本機鎖定檔
 
 本機操作共用 `.cf-stack/project.lock`。

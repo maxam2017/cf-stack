@@ -29,6 +29,15 @@ Do not change project.template to convert source.
 5. Push/merge main only within the user's deployment authorization.
 6. Monitor the Deploy workflow. A queued workflow is not a successful deployment.
 
+Use [Deploy staging](__CF_STACK_DOCS__/staging.html) only with approval for the
+staging target and a reviewed full commit SHA from this repository. Staging has
+its own Worker, state and secrets. Verify the candidate revision
+and the changed application behavior before reporting success.
+
+PR Preview requires separate opt-in for deployment and Preview-only cleanup.
+See [PR Preview](__CF_STACK_DOCS__/preview.html). Keep candidate build code in
+the credential-free job and keep the publish and cleanup code on `main`.
+
 `cf-stack setup --dry-run --non-interactive --json --account <id> --repo <owner/name>`
 previews remote setup. Actual remote setup requires `--yes` after scope approval.
 Initial commit/push additionally requires `--deploy`.

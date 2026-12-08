@@ -110,6 +110,7 @@ test("subprocesses do not inherit cloud credentials but explicit transport overr
     "R2_ACCESS_KEY_ID",
     "R2_SECRET_ACCESS_KEY",
     "CF_STACK_WORKER_SECRETS",
+    "CF_STACK_STAGING_APP_VALUES",
   ];
   const previous = Object.fromEntries(names.map((name) => [name, process.env[name]]));
   for (const name of names) process.env[name] = "synthetic-audit-marker";

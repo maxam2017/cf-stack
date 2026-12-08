@@ -52,12 +52,14 @@ npx cf-stack create my-service --template worker --non-interactive
 
 ## 支援範圍
 
-專案支援本機開發與單一正式環境，使用個人 GitHub 帳號。
+專案支援本機開發、使用個人 GitHub 帳號的單一正式環境，
+以及使用獨立 Worker 的選用 [staging](staging.md)。
 Setup 建立有所有權記錄的資源，不接管既有資源。
 `worker` 範本是 Hono JSON API。`web-app` 範本使用 React Router v8 伺服器端渲染，
 不是用戶端渲染的 SPA。
 
-目前不支援 staging 環境、PR 預覽、自動啟用計費、資源刪除指令或原地範本升級。
+新專案部署 staging 後可啟用 [PR Preview](preview.md)。
+目前不支援自動啟用計費、獨立資源刪除指令或原地範本升級。
 Cron 觸發器、遠端 D1 遷移與 R2 後端鎖定競爭等驗證限制，
 請見[發佈檢查清單](release.md)。
 

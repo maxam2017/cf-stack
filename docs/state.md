@@ -1,8 +1,9 @@
 # Terraform state
 
-Each project uses one **private Standard R2 bucket**, bootstrapped before
-`terraform init`. Application buckets are separate. The backend key is
-`production.tfstate`.
+Production uses one **private Standard R2 bucket**, bootstrapped before
+`terraform init`, with the `production.tfstate` key. Application buckets are
+separate. Optional [staging](staging.md) uses its own bucket and credentials
+with the `staging.tfstate` key, even in a shared Cloudflare account.
 
 The application state does not own its own backend bucket. Consequently,
 `terraform destroy` does not remove the bucket holding the state needed to
@@ -14,7 +15,7 @@ The S3 access key is the R2 account token's ID. Its secret access key is the
 SHA-256 hash of the returned token value, as documented by Cloudflare.
 The token is bucket-scoped Object Read & Write.
 
-Only the production environment gets these credentials. Backend/provider
+Only the corresponding deployment environment gets its credentials. Backend/provider
 credentials come from process environment, never Terraform variables/HCL.
 State and binary plans are sensitive; never commit them, expose them publicly,
 or upload them as ordinary CI artifacts.

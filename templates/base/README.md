@@ -70,6 +70,13 @@ Main automatically runs checks → Terraform plan/guard/apply → D1 migrations 
 build → `cf deploy --no-provision` → revision-aware `/health` verification.
 PR checks have no production credentials. Production is restricted to main.
 
+To test a reviewed commit before merging, follow the [staging setup guide](__CF_STACK_DOCS__/staging.html).
+The optional **Deploy staging** workflow uses a separate Worker, state and
+secrets. Its Cloudflare account can be shared with production or separate.
+
+After deploying staging once, optionally enable
+[PR Preview](__CF_STACK_DOCS__/preview.html) for stateless pull requests.
+
 Terraform state is sensitive and lives in a private, per-project R2 bucket.
 That bucket is bootstrapped separately and is not deleted by `terraform destroy`.
 Never use `-lock=false`; do not put state or plan files into artifacts.

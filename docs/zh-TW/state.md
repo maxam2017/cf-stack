@@ -1,7 +1,9 @@
 # Terraform 狀態
 
-每個專案使用一個**私人 Standard R2 儲存桶**，在 `terraform init` 前建立。
-應用程式的儲存桶與它分開。後端 key 為 `production.tfstate`。
+正式環境使用一個**私人 Standard R2 儲存桶**，在 `terraform init` 前建立。
+應用程式的儲存桶與它分開。後端 key 為 `production.tfstate`。選用的
+[staging](staging.md) 即使共用 Cloudflare 帳號也使用自己的儲存桶與憑證，後端 key 為
+`staging.tfstate`。
 
 應用程式 state 不管理自己的後端儲存桶，
 因此 `terraform destroy` 不會刪除執行該操作所需的狀態儲存桶。
@@ -12,7 +14,7 @@
 secret access key 則是回傳 token 值的 SHA-256 雜湊。
 Token 具有指定儲存桶的 Object Read & Write 權限。
 
-只有 production environment 取得這些憑證。
+只有對應的部署環境能取得自己的憑證。
 Backend/provider 憑證來自程序環境，不放在 Terraform 變數或 HCL。
 State 與二進位 plan 含敏感資訊，不要提交、公開，或上傳為一般 CI 成品。
 

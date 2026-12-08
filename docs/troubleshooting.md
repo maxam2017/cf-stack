@@ -57,6 +57,17 @@ Follow the reported workflow URL. First deployment may take several minutes.
 Setup waits for the specific commit and verifies project UUID plus revision.
 A retry can rerun a failed run, but cannot fix invalid code or a bad migration.
 
+Use the deployment summary to decide whether to retry:
+
+- **Before apply:** fix the configuration, state access, or plan issue first.
+  Inspect unexpected changes before applying any plan.
+- **Apply or D1 migration started:** the environment may be partially updated.
+  Compare Terraform state and the D1 migration history with the requested
+  revision before retrying. Keep existing resources and applied SQL intact.
+- **Worker publish completed:** compare the revision observed on `/health` with
+  the requested revision. Inspect the Worker deployment and runtime errors.
+  Releasing older Worker code, when compatible, does not restore D1 data.
+
 Subprocess diagnostics are intentionally withheld where responses may contain
 credentials. Reproduce a failing **nonsecret** check directly, with log redaction;
 never run raw token creation just to obtain a more verbose error report.

@@ -1,0 +1,74 @@
+name: PR Preview
+on:
+  workflow_run:
+    workflows: [PR Preview build]
+    types: [completed]
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: pr-preview
+  queue: max
+  cancel-in-progress: false
+jobs:
+  preview:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) &&
+      (vars.CF_STACK_PR_PREVIEW_CLEANUP == 'true' ||
+      (github.event_name == 'workflow_run' && vars.CF_STACK_PR_PREVIEW_ENABLED == 'true' &&
+      vars.CF_STACK_STAGING_ENABLED == 'true'))
+    runs-on: ubuntu-latest
+    environment: staging
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: write
+    env:
+      CF_STACK_PR_PREVIEW_ENABLED: ${{ vars.CF_STACK_PR_PREVIEW_ENABLED }}
+      CF_STACK_STAGING_ENABLED: ${{ vars.CF_STACK_STAGING_ENABLED }}
+      CF_STACK_PR_PREVIEW_CLEANUP: ${{ vars.CF_STACK_PR_PREVIEW_CLEANUP }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          path: trusted
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Resolve Preview operation
+        id: resolve
+        run: node trusted/scripts/preview.mjs resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - if: steps.resolve.outputs.mode == 'publish'
+        run: npm ci --ignore-scripts
+        working-directory: trusted
+      - if: >-
+          steps.resolve.outputs.mode == 'publish' && github.event_name == 'workflow_run' &&
+          env.CF_STACK_PR_PREVIEW_ENABLED == 'true' && env.CF_STACK_STAGING_ENABLED == 'true'
+        id: download
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: preview-output
+          path: candidate/.cloudflare/output/v1/
+          github-token: ${{ github.token }}
+          run-id: ${{ github.event.workflow_run.id }}
+      - name: Apply Preview operation
+        if: >-
+          steps.download.outcome == 'success' ||
+          (env.CF_STACK_PR_PREVIEW_CLEANUP == 'true' &&
+          (steps.resolve.outputs.mode == 'cleanup' || steps.resolve.outputs.mode == 'reconcile'))
+        run: node trusted/scripts/preview.mjs "$PR_PREVIEW_MODE"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.STAGING_CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.STAGING_CLOUDFLARE_API_TOKEN }}
+          CF_STACK_PRODUCTION_ACCOUNT_ID: ${{ vars.CLOUDFLARE_PRODUCTION_ACCOUNT_ID }}
+          CF_STACK_STAGING_SHARED_ACCOUNT: ${{ vars.CF_STACK_STAGING_SHARED_ACCOUNT }}
+          CF_STACK_PREVIEW_WORKER: ${{ vars.CF_STACK_STAGING_WORKER }}
+          PR_PREVIEW_MODE: ${{ steps.resolve.outputs.mode }}
+          PR_NUMBER: ${{ steps.resolve.outputs.pr }}
+          PR_REVISION: ${{ steps.resolve.outputs.revision }}
